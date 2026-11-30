@@ -206,6 +206,15 @@ export class CalendarHomeComponent implements OnInit, OnDestroy {
   recurrenceFreq: 'DAILY' | 'WEEKLY' | 'MONTHLY' = 'DAILY';
   recurrenceInterval = 1;
   recurrenceDays: string[] = [];
+  recurrenceMonthlyMode: 'day' | 'weekday' = 'day';
+  recurrenceMonthDay = 1;
+  recurrenceMonthOrdinal = 1;
+  recurrenceMonthWeekday = 'MO';
+  recurrenceMonthlyEdited = false;
+  private originalMonthlyRule: Record<string, string> | null = null;
+  private popupRecurrenceExceptions: string[] = [];
+  readonly MONTH_DAYS = Array.from({ length: 31 }, (_, index) => index + 1);
+  readonly MONTH_WEEKDAYS = [['MO','Lunedì'],['TU','Martedì'],['WE','Mercoledì'],['TH','Giovedì'],['FR','Venerdì'],['SA','Sabato'],['SU','Domenica']];
   recurrenceEndType: 'never' | 'until' | 'count' = 'never';
   recurrenceUntil = '';
   recurrenceCount = 1;
@@ -712,7 +721,7 @@ export class CalendarHomeComponent implements OnInit, OnDestroy {
     const count = parts['COUNT'] ? parseInt(parts['COUNT']) : null;
     const until = parts['UNTIL'] ? this.parseICSDate(parts['UNTIL']) : null;
     const byDay = parts['BYDAY'] ? parts['BYDAY'].split(',') : null;
-    const byMonthDay = parts['BYMONTHDAY'] ? parseInt(parts['BYMONTHDAY']) : null;
+    const byMonthDay = parts['BYMONTHDAY'] ? parts['BYMONTHDAY'].split(',').map(Number) : null;
     const duration = ev.end.getTime() - ev.start.getTime();
     const evStartDay = new Date(ev.start); evStartDay.setHours(0,0,0,0);
     const results: CalEvent[] = [];
@@ -737,9 +746,14 @@ export class CalendarHomeComponent implements OnInit, OnDestroy {
         const monthDiff = (current.getFullYear() - ev.start.getFullYear()) * 12
           + current.getMonth() - ev.start.getMonth();
         if (monthDiff >= 0 && monthDiff % interval === 0) {
-          matches = byMonthDay
-            ? current.getDate() === byMonthDay
-            : current.getDate() === ev.start.getDate();
+          const daysInMonth = new Date(current.getFullYear(), current.getMonth() + 1, 0).getDate();
+          const dayName = ['SU','MO','TU','WE','TH','FR','SA'][current.getDay()];
+          const matchesDate = !byMonthDay || byMonthDay.some(day => current.getDate() === (day > 0 ? day : daysInMonth + day + 1));
+          const matchesWeekday = !byDay || byDay.some(entry => {
+            const match = /^([+-]?\d+)?(MO|TU|WE|TH|FR|SA|SU)$/.exec(entry);
+            return !!match && match[2] === dayName && (!match[1] || Number(match[1]) === Math.ceil(current.getDate() / 7) || Number(match[1]) === -Math.ceil((daysInMonth - current.getDate() + 1) / 7));
+          });
+          matches = byMonthDay || byDay ? matchesDate && matchesWeekday : current.getDate() === ev.start.getDate();
         }
       }
 
@@ -876,7 +890,7 @@ export class CalendarHomeComponent implements OnInit, OnDestroy {
 
   prev() {
     const d = new Date(this.currentDate);
-    if (this.currentView==='month') d.setMonth(d.getMonth()-1);
+    if (this.currentView==='month') this.moveMonth(d, -1);
     else if (this.currentView==='week') d.setDate(d.getDate()-7);
     else d.setDate(d.getDate()-1);
     this.currentDate = d; this.buildGrid();
@@ -884,7 +898,7 @@ export class CalendarHomeComponent implements OnInit, OnDestroy {
 
   next() {
     const d = new Date(this.currentDate);
-    if (this.currentView==='month') d.setMonth(d.getMonth()+1);
+    if (this.currentView==='month') this.moveMonth(d, 1);
     else if (this.currentView==='week') d.setDate(d.getDate()+7);
     else d.setDate(d.getDate()+1);
     this.currentDate = d; this.buildGrid();
@@ -912,8 +926,14 @@ export class CalendarHomeComponent implements OnInit, OnDestroy {
   }
 
   get miniCalTitle(): string { return `${this.MONTHS_IT[this.miniCalDate.getMonth()]} ${this.miniCalDate.getFullYear()}`; }
-  miniPrev() { const d = new Date(this.miniCalDate); d.setMonth(d.getMonth()-1); this.miniCalDate = d; }
-  miniNext() { const d = new Date(this.miniCalDate); d.setMonth(d.getMonth()+1); this.miniCalDate = d; }
+  private moveMonth(date: Date, offset: number): void {
+    const day = date.getDate();
+    date.setDate(1);
+    date.setMonth(date.getMonth() + offset);
+    date.setDate(Math.min(day, new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate()));
+  }
+  miniPrev() { const d = new Date(this.miniCalDate); this.moveMonth(d, -1); this.miniCalDate = d; }
+  miniNext() { const d = new Date(this.miniCalDate); this.moveMonth(d, 1); this.miniCalDate = d; }
   miniSelectDay(date: Date) { this.currentDate=new Date(date); this.currentView='day'; this.showMiniCal=false; this.buildGrid(); }
   toggleMiniCal() { this.showMiniCal=!this.showMiniCal; this.miniCalDate=new Date(this.currentDate); }
 
@@ -951,6 +971,8 @@ export class CalendarHomeComponent implements OnInit, OnDestroy {
     this.popupInspectionReminderMinutes = 30;
     this.recurrenceEnabled=false; this.recurrenceFreq='DAILY'; this.recurrenceInterval=1;
     this.recurrenceDays=[]; this.recurrenceEndType='never'; this.recurrenceUntil=''; this.recurrenceCount=1;
+    this.popupRecurrenceExceptions = [];
+    this.restoreMonthlyRecurrence();
     this.autocompleteOpen=false; this.showDeleteConfirm=false; this.showPopup=true;
   }
 
@@ -1140,6 +1162,7 @@ export class CalendarHomeComponent implements OnInit, OnDestroy {
   openEditPopup(ev: CalEvent, scope: EditScope = 'series', selectedDate?: Date | null) {
     this.closeEventDetails();
     const original = this.getOriginalCalEvent(ev);
+    this.popupRecurrenceExceptions = [...original.recurrenceException];
     const popupEvent = scope === 'single'
       ? this.singleDayView(ev, selectedDate)
       : original;
@@ -1189,13 +1212,15 @@ export class CalendarHomeComponent implements OnInit, OnDestroy {
       const parts = this.parseRRule(original.recurrenceRule);
       this.recurrenceFreq=(parts['FREQ'] as any)||'DAILY';
       this.recurrenceInterval=parseInt(parts['INTERVAL']||'1');
-      this.recurrenceDays=parts['BYDAY']?parts['BYDAY'].split(','):[];
+      this.recurrenceDays=parts['BYDAY']?[...new Set(parts['BYDAY'].split(',').map(day => day.replace(/^[+-]?\d+/, '')))]:[];
+      this.restoreMonthlyRecurrence(parts);
       if (parts['UNTIL']) { this.recurrenceEndType='until'; const u=parts['UNTIL']; this.recurrenceUntil=`${u.substring(0,4)}-${u.substring(4,6)}-${u.substring(6,8)}`; }
       else if (parts['COUNT']) { this.recurrenceEndType='count'; this.recurrenceCount=parseInt(parts['COUNT']); }
       else this.recurrenceEndType='never';
     } else {
       this.recurrenceFreq='DAILY'; this.recurrenceInterval=1;
       this.recurrenceDays=[]; this.recurrenceEndType='never'; this.recurrenceUntil=''; this.recurrenceCount=1;
+      this.restoreMonthlyRecurrence();
     }
     this.autocompleteOpen=false; this.showPopup=true;
     if (this.federationReady) this.normalizeCrossShares();
@@ -1280,7 +1305,7 @@ export class CalendarHomeComponent implements OnInit, OnDestroy {
     const category = this.getCategoryOption(this.popupCategory);
 
     if (this.isQuoteCategory(category)) {
-      const preventivoData = this.quotesMap.get(this.normalize(codice));
+      const preventivoData = this.findNumberedRecord('quote', codice);
       if (preventivoData) {
         this.popupNumeroPreventivo = String(preventivoData.numeroPreventivo || codice || '');
         const name = this.globalService.getRecordDisplayName('quote', preventivoData);
@@ -1292,6 +1317,7 @@ export class CalendarHomeComponent implements OnInit, OnDestroy {
 
     if (this.isCustomerCategory(category)) {
       this.popupNumeroPreventivo = '';
+      this.popupCustomerNumero = String(this.findNumberedRecord('customer', codice)?.numeroCliente || '');
       this.updatePopupEndFromCustomerDuration();
       return;
     }
@@ -1322,15 +1348,27 @@ export class CalendarHomeComponent implements OnInit, OnDestroy {
     const category = this.getCategoryOption(categoryId);
     const titleCode = title.split(' - ')[0].trim();
     if (this.isCustomerCategory(category)) {
-      const code = this.normalize(customerNumero || titleCode.split('/')[0]);
-      const record = this.clientiArray.find((item) => this.normalize(String(item.numeroCliente || '')) === code);
+      const legacyOrder = !/^\d+\/\d{4}$/.test(titleCode) && /^(\d+)\/\d+$/.exec(titleCode);
+      const record = this.findNumberedRecord('customer', customerNumero || titleCode, !!customerNumero) ||
+        (!customerNumero && legacyOrder ? this.findNumberedRecord('customer', legacyOrder[1], true) : null);
       return record ? { scope: 'customer', record } : null;
     }
     if (this.isQuoteCategory(category)) {
-      const record = this.quotesMap.get(this.normalize(quoteNumero || titleCode));
+      const record = this.findNumberedRecord('quote', quoteNumero || titleCode, !!quoteNumero);
       return record ? { scope: 'quote', record } : null;
     }
     return null;
+  }
+
+  private findNumberedRecord(scope: 'customer' | 'quote', reference: string, internal = false): any | null {
+    const code = this.normalize(String(reference || ''));
+    if (!code) return null;
+    const key = scope === 'customer' ? 'numeroCliente' : 'numeroPreventivo';
+    const entries = scope === 'customer' ? this.clientiArray.map(row => [String(row[key] || ''), row] as const) : [...this.quotesMap.entries()];
+    const annual = !internal && /^\d+\/\d{4}$/.test(code);
+    const matches = entries.filter(([id, row]) => this.normalize(id) === code ||
+      (annual && this.normalize(String(row[key + 'Display'] || row.publicNumber || '')) === code));
+    return matches.length === 1 ? matches[0][1] : null;
   }
 
   get popupLocationAddress(): string {
@@ -1447,6 +1485,7 @@ export class CalendarHomeComponent implements OnInit, OnDestroy {
 
   onStartDateChange() {
     this.updatePopupEndFromCustomerDuration();
+    if (!this.originalMonthlyRule && (!this.recurrenceEnabled || this.recurrenceFreq !== 'MONTHLY')) this.restoreMonthlyRecurrence();
   }
 
   updatePopupEndFromCustomerDuration(): void {
@@ -1465,12 +1504,7 @@ export class CalendarHomeComponent implements OnInit, OnDestroy {
     const category = this.getCategoryOption(this.popupCategory);
     if (!this.isCustomerCategory(category)) return null;
 
-    const customerCode = this.normalize(this.popupTitle.split(' - ')[0]);
-    if (!customerCode) return null;
-
-    const customer = this.clientiArray.find((item) =>
-      this.normalize(String(item?.numeroCliente || '')) === customerCode,
-    );
+    const customer = this.findContactRecord(this.popupCategory, this.popupTitle, this.popupCustomerNumero)?.record;
     if (!customer) return null;
 
     const configuredDuration = this.globalService.getRecordValueByRole(
@@ -1492,13 +1526,47 @@ export class CalendarHomeComponent implements OnInit, OnDestroy {
 
   // ── RECURRENCE ─────────────────────────────────────────────────────────
 
+  restoreMonthlyRecurrence(parts: Record<string, string> = {}): void {
+    const date = new Date(this.popupStartDate);
+    this.originalMonthlyRule = parts['FREQ'] === 'MONTHLY' ? { ...parts } : null;
+    this.recurrenceMonthlyEdited = false;
+    this.recurrenceMonthlyMode = parts['BYDAY'] && !parts['BYMONTHDAY'] ? 'weekday' : 'day';
+    this.recurrenceMonthDay = parts['BYMONTHDAY'] ? Number(parts['BYMONTHDAY'].split(',')[0]) : date.getDate();
+    const weekday = /^([+-]?\d+)?(MO|TU|WE|TH|FR|SA|SU)$/.exec((parts['BYDAY'] || '').split(',')[0]);
+    this.recurrenceMonthWeekday = weekday?.[2] || ['SU','MO','TU','WE','TH','FR','SA'][date.getDay()];
+    this.recurrenceMonthOrdinal = weekday ? Number(weekday[1] || 0) : Math.ceil(date.getDate() / 7);
+  }
+
+  get monthlyHasMultipleDays(): boolean {
+    return !this.recurrenceMonthlyEdited && !!this.originalMonthlyRule &&
+      (String(this.originalMonthlyRule['BYDAY'] || '').includes(',') || String(this.originalMonthlyRule['BYMONTHDAY'] || '').includes(','));
+  }
+
+  recurrenceValidationError(): string {
+    if (!this.recurrenceEnabled || this.editingSingleOccurrence || this.isDeadlinePlanning) return '';
+    if (!Number.isInteger(this.recurrenceInterval) || this.recurrenceInterval < 1) return 'Indica ogni quanti giorni, settimane o mesi ripetere l’evento, con un numero intero maggiore di zero.';
+    if (this.recurrenceFreq === 'MONTHLY' && (!this.originalMonthlyRule || this.recurrenceMonthlyEdited)) {
+      if (this.recurrenceMonthlyMode === 'day' && (!Number.isInteger(this.recurrenceMonthDay) || this.recurrenceMonthDay === 0 || Math.abs(this.recurrenceMonthDay) > 31)) return 'Scegli un giorno del mese valido.';
+      if (this.recurrenceMonthlyMode === 'weekday' && (!Number.isInteger(this.recurrenceMonthOrdinal) || Math.abs(this.recurrenceMonthOrdinal) > 5 || !this.MONTH_WEEKDAYS.some(day => day[0] === this.recurrenceMonthWeekday))) return 'Scegli il giorno della settimana e la sua posizione nel mese.';
+    }
+    if (this.recurrenceEndType === 'count' && (!Number.isInteger(this.recurrenceCount) || this.recurrenceCount < 1)) return 'Indica almeno un’occorrenza.';
+    if (this.recurrenceEndType === 'until' && !this.recurrenceUntil) return 'Indica la data di fine della ripetizione.';
+    return '';
+  }
+
   buildRRule(): string {
     if (this.isDeadlinePlanning) return '';
     if (!this.recurrenceEnabled) return '';
     let rule = `FREQ=${this.recurrenceFreq}`;
     if (this.recurrenceInterval>1) rule+=`;INTERVAL=${this.recurrenceInterval}`;
     if (this.recurrenceFreq==='WEEKLY'&&this.recurrenceDays.length>0) rule+=`;BYDAY=${this.recurrenceDays.join(',')}`;
-    if (this.recurrenceFreq==='MONTHLY') { const d=new Date(this.popupStartDate); rule+=`;BYMONTHDAY=${d.getDate()}`; }
+    if (this.recurrenceFreq==='MONTHLY') {
+      if (this.originalMonthlyRule && !this.recurrenceMonthlyEdited) {
+        for (const key of ['BYMONTHDAY','BYDAY','BYSETPOS']) if (this.originalMonthlyRule[key]) rule += `;${key}=${this.originalMonthlyRule[key]}`;
+      } else if (this.recurrenceMonthlyMode === 'weekday') {
+        rule += `;BYDAY=${this.recurrenceMonthOrdinal || ''}${this.recurrenceMonthWeekday}`;
+      } else rule += `;BYMONTHDAY=${this.recurrenceMonthDay}`;
+    }
     if (this.recurrenceEndType==='until'&&this.recurrenceUntil) rule+=`;UNTIL=${this.recurrenceUntil.replace(/-/g,'')}`;
     else if (this.recurrenceEndType==='count') rule+=`;COUNT=${this.recurrenceCount}`;
     return rule;
@@ -1514,6 +1582,8 @@ export class CalendarHomeComponent implements OnInit, OnDestroy {
     if (!this.popupTitle||!this.popupStartDate||!this.popupEndDate||!this.popupCategory) {
       this.popupService.text='Compilare tutti i campi obbligatori'; this.popupService.openPopup(); return;
     }
+    const recurrenceError = this.recurrenceValidationError();
+    if (recurrenceError) { this.popupService.showError(recurrenceError); return; }
     if (this.popupCrossTenantShares.some(share => share.mode === 'selected' && !share.adminIds.length)) { this.popupService.showError('Seleziona almeno un destinatario per ogni azienda condivisa.'); return; }
     const category = this.getCategoryOption(this.popupCategory);
     const isPersonal = this.popupIsPersonal;
@@ -1541,7 +1611,7 @@ export class CalendarHomeComponent implements OnInit, OnDestroy {
       dayLong: false, description: this.popupDescription,
       locationAddress: this.popupLocationAddress.trim(),
       contactPhone: this.popupContactPhone.trim(),
-      categories: this.popupCategory, recurrenceException: null,
+      categories: this.popupCategory, recurrenceException: this.isNewEvent ? null : this.popupRecurrenceExceptions,
       inspectionAdminIds: isPersonal ? [] : this.popupInspectionAdminIds,
       inspectionReminderMinutes:
         hasReminder
@@ -1683,15 +1753,12 @@ export class CalendarHomeComponent implements OnInit, OnDestroy {
   validateCodice(codice: string, categoria: string): boolean {
     const category = this.getCategoryOption(categoria);
     if (this.isQuoteCategory(category)) {
-      const quote = this.quotesMap.get(this.normalize(codice));
+      const quote = this.findNumberedRecord('quote', codice);
       return !!quote && !quote.complete && this.quoteMatchesCategoryType(quote, category);
     }
     if (this.isCustomerCategory(category)) {
-      const customerCode = String(codice || '').split('/', 1)[0];
-      return this.clientiArray.some((customer) => {
-        const sameCode = this.normalize(customer.numeroCliente?.toString() || '') === this.normalize(customerCode);
-        return sameCode && this.customerMatchesCategoryType(customer, category);
-      });
+      const customer = this.findContactRecord(categoria, `${codice} - `)?.record;
+      return !!customer && this.customerMatchesCategoryType(customer, category);
     }
     return true;
   }

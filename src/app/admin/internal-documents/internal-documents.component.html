@@ -7,7 +7,7 @@
 <div class="docs-page container-fluid"><div class="document-workspace">
 <app-document-explorer
   [entries]="explorerEntries" [path]="selectedFolder" rootLabel="Documenti interni" dateLabel="Data di caricamento / creazione"
-  [uploading]="isUploading"
+  [uploading]="isUploading" [busy]="documentBusy"
   [writable]="globalService.hasPermission('INTERNAL_DOCS_EDIT')"
   [allowDelete]="globalService.hasPermission('INTERNAL_DOCS_DELETE')"
   [allowPrint]="canPrintDocuments"

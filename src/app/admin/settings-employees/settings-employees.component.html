@@ -284,7 +284,7 @@
         <button type="button" class="btn btn-outline-secondary btn-round" (click)="regeneratePassword()" [disabled]="resettingPassword">
           {{ resettingPassword ? 'Invio in corso…' : 'Rigenera e invia password' }}
         </button>
-        <button type="button" class="btn btn-primary btn-round" (click)="saveEdit()">Salva modifiche</button>
+        <button type="button" class="btn btn-primary btn-round" (click)="saveEdit()" [disabled]="savingEmployeeEdit">Salva modifiche</button>
       </div>
     </div>
   </section>
@@ -442,7 +442,7 @@
               </ng-template>
             </td>
             <td class="actions-cell">
-              <button type="button" class="btn btn-primary btn-round btn-sm" (click)="saveEdit()">✅ Salva</button>
+              <button type="button" class="btn btn-primary btn-round btn-sm" (click)="saveEdit()" [disabled]="savingEmployeeEdit">✅ Salva</button>
               <button type="button" class="btn btn-outline-secondary btn-round btn-sm" (click)="regeneratePassword()" [disabled]="resettingPassword">Rigenera e invia password</button>
               <button type="button" class="btn btn-glass btn-round btn-sm" (click)="cancelEdit()">✖ Annulla</button>
             </td>
@@ -551,7 +551,7 @@
               </ng-container>
             </div>
           </div>
-          <button type="button" class="btn btn-primary btn-round btn-sm w-100 mb-1" (click)="saveEdit()">✅ Salva</button>
+          <button type="button" class="btn btn-primary btn-round btn-sm w-100 mb-1" (click)="saveEdit()" [disabled]="savingEmployeeEdit">✅ Salva</button>
           <button type="button" class="btn btn-outline-secondary btn-round btn-sm w-100 mb-1" (click)="regeneratePassword()" [disabled]="resettingPassword">Rigenera e invia password</button>
           <button type="button" class="btn btn-glass btn-round btn-sm w-100" (click)="cancelEdit()">✖ Annulla</button>
         </ng-template>

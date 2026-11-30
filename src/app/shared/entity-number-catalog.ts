@@ -24,6 +24,11 @@ export class EntityNumberCatalog {
     } catch {}
   }
   observe(body: unknown, tenant: string): void {
+    // Several existing endpoints are consumed with responseType: 'text'.
+    // Their JSON still contains the same annual display numbers.
+    if (typeof body === 'string') {
+      try { body = JSON.parse(body); } catch { return; }
+    }
     this.load(tenant);
     let changed=false;
     const visit = (value: any, depth = 0): void => {

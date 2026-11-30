@@ -7,6 +7,8 @@ describe('EditCustomerComponent', () => {
   });
   it('permits credential resets only after loading the requested customer and checking the account permission', async () => {
     const component: any = Object.create(EditCustomerComponent.prototype);
+    component.loadGeneration = 0;
+    component.pendingDetailLoads = 0;
     let allowed = true;
     component.globalService = { url: 'https://api.test/', headers: {}, hasTenantFeature: () => true, hasPermission: () => allowed };
     component.customerModelService = { numeroCliente: 'previous', reset() { this.numeroCliente = ''; } };
@@ -66,8 +68,28 @@ describe('EditCustomerComponent', () => {
     component.workRegisterConfig={mode:'custom',title:'Registro',questions:[{key:'scale',label:'Scale e corrimano',type:'checkbox',options:[]}]};
     component.editCustomer();
     expect(http.post.calls.mostRecent().args[1].workRegisterConfig).toEqual(component.workRegisterConfig);
-    component.workRegisterConfig=undefined;component.editCustomer();
+    component.saving=false;component.workRegisterConfig=undefined;component.editCustomer();
     expect(http.post.calls.mostRecent().args[1].workRegisterConfig).toBeUndefined();
+  });
+
+  it('keeps one submission in flight and allows retry after a failed save', () => {
+    const response = new Subject<any>();
+    const source:any={numeroCliente:'1',reset:()=>{}};
+    const http:any={post:jasmine.createSpy('post').and.returnValue(response)};
+    const global:any={url:'/api/',headers:{},getMissingRequiredFields:()=>[],userCode:'TEST',applyFieldMappingToPayload:()=>({numeroCliente:'1'})};
+    const popup:any={showError:jasmine.createSpy('showError')};
+    const component=new EditCustomerComponent(source,http,global,{} as any,{} as any,{} as any,popup);
+    spyOn(component as any,'validateAccessHours').and.returnValue(true);
+    spyOn(component as any,'getTechnicalAccessPayload').and.returnValue({});
+    component.editCustomer(); component.editCustomer();
+    expect(component.saving).toBeTrue();
+    expect(http.post).toHaveBeenCalledTimes(1);
+    response.error({error:{error:'Errore di prova'}});
+    expect(component.saving).toBeFalse();
+    expect(source.numeroCliente).toBe('1');
+    http.post.and.returnValue(new Subject());
+    component.editCustomer();
+    expect(http.post).toHaveBeenCalledTimes(2);
   });
 
 });

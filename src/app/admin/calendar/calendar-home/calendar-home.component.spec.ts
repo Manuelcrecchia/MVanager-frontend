@@ -168,6 +168,24 @@ describe('CalendarHomeComponent', () => {
     expect(component.popupContactPhone).toBe('+39 059 123456');
     expect(component.popupPhoneUrl).toBe('tel:+39059123456');
   });
+  it('uses the full annual customer reference for validation and contacts without falling back to another year', () => {
+    const component = contactComponent(); component.categories = [{ id: 'clienti', text: 'Clienti', color: '#000', source: 'customers' }];
+    component.clientiArray = [
+      { numeroCliente: '1', numeroClienteDisplay: '1/2026', sedeLavoro: 'Sede 2026', telefono: '111' },
+      { numeroCliente: '1001', numeroClienteDisplay: '1/2027', sedeLavoro: 'Sede 2027', telefono: '222' },
+    ];
+    component.popupCategory = 'clienti'; component.popupTitle = '1/2027 - Cliente anno 2027';
+    expect(component.popupLocationAddress).toBe('Sede 2027'); expect(component.popupContactPhone).toBe('222'); expect(component.validateCodice('1/2027', 'clienti')).toBeTrue();
+    component.popupTitle = '1/2028 - Anno inesistente'; expect(component.popupLocationAddress).toBe(''); expect(component.validateCodice('1/2028', 'clienti')).toBeFalse();
+    component.popupTitle = '1 - Titolo storico'; expect(component.popupLocationAddress).toBe('Sede 2026');
+  });
+  it('resolves annual quote labels while preserving the technical ID on selection', () => {
+    const component = contactComponent(); component.categories = [{ id: 'inspection', text: 'Sopralluogo', color: '#000', source: 'quotes' }];
+    (component as any).globalService.getRecordDisplayName = () => 'Cliente anno 2027';
+    (component as any).quotesMap.set('1001', { numeroPreventivo: '1001', numeroPreventivoDisplay: '1/2027', via: 'Sede 2027', complete: false });
+    component.popupCategory = 'inspection'; component.selectAutocomplete('1/2027 - Cliente anno 2027');
+    expect((component as any).popupNumeroPreventivo).toBe('1001'); expect(component.validateCodice('1/2027', 'inspection')).toBeTrue(); expect(component.validateCodice('1/2028', 'inspection')).toBeFalse();
+  });
 
   it('keeps event-specific overrides and allows clearing suggested contact data', () => {
     const component = contactComponent();
@@ -469,6 +487,21 @@ describe('CalendarHomeComponent', () => {
       personalReminderEnabled: true, inspectionReminderMinutes: 25, inspectionAdminIds: [],
       numeroCliente: null, numeroPreventivo: null, customerWarehouseMode: 'none' }));
     expect(email).not.toHaveBeenCalled();
+  });
+  it('retains excluded monthly dates when saving other fields of a recurring series', () => {
+    const component = contactComponent();
+    const post = jasmine.createSpy('post').and.returnValue(EMPTY);
+    (component as any).http = { post };
+    (component as any).globalService.url = '/';
+    component.categories = [{ id: 'personal-event', text: 'Evento', color: '#7c3aed', scope: 'personal', source: 'none' }];
+    component.personalSettingsReady = true;
+    const event = { ...detailFixtureEvent(), calendarScope: 'personal', categories: 'personal-event', recurrenceRule: 'FREQ=MONTHLY;INTERVAL=2;BYDAY=2TH', recurrenceException: ['20270211T090000Z'] } as any;
+    component.openEditPopup(event, 'series');
+    component.popupDescription = 'Descrizione aggiornata';
+    component.saveEvent();
+    expect(post).toHaveBeenCalled();
+    expect(post.calls.mostRecent().args[1].recurrenceException).toEqual(['20270211T090000Z']);
+    expect(post.calls.mostRecent().args[1].recurrenceRule).toBe(event.recurrenceRule);
   });
   it('refreshes the widget as soon as a personal event is saved without relying on socket events', () => {
     const component = contactComponent();

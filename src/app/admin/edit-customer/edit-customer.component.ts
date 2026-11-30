@@ -4,6 +4,7 @@ import { Component, HostListener } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { HttpClient } from '@angular/common/http';
 import { Location } from '@angular/common';
+import { EMPTY, Observable, catchError, finalize } from 'rxjs';
 import { CustomerModelService } from '../../service/customer-model.service';
 import { GlobalService } from '../../service/global.service';
 import { PopupServiceService } from '../../componenti/popup/popup-service.service';
@@ -20,6 +21,25 @@ import {
   styleUrl: './edit-customer.component.css',
 })
 export class EditCustomerComponent {
+  saving = false;
+  loadingCustomer = false;
+  customerLoadError = '';
+  customerSaveError = '';
+  private relatedSaveFailed = false;
+  private pendingDetailLoads = 0;
+  private loadGeneration = 0;
+  private requestedCustomerId = '';
+  private destroyed = false;
+  get customerReady(): boolean { return !this.loadingCustomer && !this.pendingDetailLoads && !this.customerLoadError; }
+  private trackLoad<T>(request: Observable<T>): Observable<T> {
+    this.pendingDetailLoads++;
+    return request.pipe(catchError(() => {
+      this.customerLoadError = 'Non è stato possibile caricare tutti i dati del cliente. Riprova il caricamento.';
+      return EMPTY;
+    }), finalize(() => this.pendingDetailLoads--));
+  }
+  retryCustomerLoad(): void { if (!this.loadingCustomer && !this.pendingDetailLoads) this.ngOnInit(); }
+  ngOnDestroy(): void { this.destroyed = true; this.loadGeneration++; }
   workRegisterConfig:any=undefined;
   sendingCredentials = false;
   credentialsMessage = '';
@@ -105,11 +125,17 @@ export class EditCustomerComponent {
   ) {}
 
   ngOnInit(): void {
+    this.loadingCustomer = true;
+    this.customerLoadError = '';
+    this.employeeRequirementMode = this.vehicleRequirementMode = this.equipmentRequirementMode = 'category';
     const numeroCliente =
       this.route.snapshot.paramMap.get('numeroCliente') ||
       this.route.snapshot.queryParamMap.get('numeroCliente') ||
-      this.customerModelService.numeroCliente;
+      this.customerModelService.numeroCliente || this.requestedCustomerId;
+    this.requestedCustomerId = String(numeroCliente || '');
+    const generation = ++this.loadGeneration;
     this.globalService.loadTenantConfig(false, { showError: false }).then(() => {
+      if (generation !== this.loadGeneration) return;
       const granted = new Set(this.globalService.permissions);
       const canManageCustomers = granted.has('CUSTOMERS_MANAGE');
       this.canConfigureVehicleRequirements = canManageCustomers && this.globalService.isFeatureAvailableInApp('vehicleDeadlines') && granted.has('VEHICLES_VIEW');
@@ -123,22 +149,25 @@ export class EditCustomerComponent {
       this.refreshVisibleCustomerFields();
       if (numeroCliente) {
         this.caricaClienteFromDb(numeroCliente);
+      } else {
+        this.loadingCustomer = false;
+        this.customerLoadError = 'Seleziona il cliente da modificare.';
       }
-    });
+    }).catch(() => { if (generation === this.loadGeneration) { this.loadingCustomer = false; this.customerLoadError = 'Impossibile caricare la configurazione. Riprova.'; } });
   }
 
   loadResourceCategories(resourceType: 'vehicle' | 'equipment'): void {
-    this.http.get<any[]>(this.globalService.url + `admin/resource-categories/${resourceType}`, { headers: this.globalService.headers }).subscribe({
+    this.trackLoad(this.http.get<any[]>(this.globalService.url + `admin/resource-categories/${resourceType}`, { headers: this.globalService.headers })).subscribe({
       next: (categories) => { if (resourceType === 'vehicle') this.vehicleCategories = Array.isArray(categories) ? categories : []; else this.equipmentCategories = Array.isArray(categories) ? categories : []; },
       error: () => { if (resourceType === 'vehicle') this.vehicleCategories = []; else this.equipmentCategories = []; },
     });
   }
 
   loadEmployeeCategories(): void {
-    this.http
+    this.trackLoad(this.http
       .get<any[]>(this.globalService.url + 'admin/employee-categories', {
         headers: this.globalService.headers,
-      })
+      }))
       .subscribe({
         next: (categories) => {
           this.employeeCategories = Array.isArray(categories) ? categories : [];
@@ -152,14 +181,14 @@ export class EditCustomerComponent {
   }
 
   loadCustomerDeadlineCategories(): void {
-    this.http.get<any[]>(this.globalService.url + 'admin/customer-deadline-categories', { headers: this.globalService.headers }).subscribe({
+    this.trackLoad(this.http.get<any[]>(this.globalService.url + 'admin/customer-deadline-categories', { headers: this.globalService.headers })).subscribe({
       next: (categories) => this.customerDeadlineCategories = Array.isArray(categories) ? categories : [],
       error: () => this.customerDeadlineCategories = [],
     });
   }
 
   loadCustomerDeadlineCategoryAssignments(numeroCliente: string): void {
-    this.http.get<number[]>(this.globalService.url + `admin/customer-deadline-categories/customer/${encodeURIComponent(numeroCliente)}`, { headers: this.globalService.headers }).subscribe({
+    this.trackLoad(this.http.get<number[]>(this.globalService.url + `admin/customer-deadline-categories/customer/${encodeURIComponent(numeroCliente)}`, { headers: this.globalService.headers })).subscribe({
       next: (ids) => this.selectedCustomerDeadlineCategoryIds = Array.isArray(ids) ? ids.map(Number) : [],
       error: () => this.selectedCustomerDeadlineCategoryIds = [],
     });
@@ -179,10 +208,10 @@ export class EditCustomerComponent {
   }
 
   loadEquipmentTargets(): void {
-    this.http
+    this.trackLoad(this.http
       .get<any[]>(this.globalService.url + 'equipment/getAll', {
         headers: this.globalService.headers,
-      })
+      }))
       .subscribe({
         next: (targets) => {
           this.equipmentTargets = Array.isArray(targets) ? targets : [];
@@ -196,15 +225,15 @@ export class EditCustomerComponent {
   }
 
   loadEmployeeTargets(): void {
-    this.http.get<any[]>(this.globalService.url + 'employees/getAll', { headers: this.globalService.headers }).subscribe({ next: (rows) => this.employeeTargets = Array.isArray(rows) ? rows : [], error: () => this.employeeTargets = [] });
+    this.trackLoad(this.http.get<any[]>(this.globalService.url + 'employees/getAll', { headers: this.globalService.headers })).subscribe({ next: (rows) => this.employeeTargets = Array.isArray(rows) ? rows : [], error: () => this.employeeTargets = [] });
   }
 
   loadVehicleTargets(): void {
-    this.http.get<any[]>(this.globalService.url + 'vehicles/getAll', { headers: this.globalService.headers }).subscribe({ next: (rows) => this.vehicleTargets = Array.isArray(rows) ? rows : [], error: () => this.vehicleTargets = [] });
+    this.trackLoad(this.http.get<any[]>(this.globalService.url + 'vehicles/getAll', { headers: this.globalService.headers })).subscribe({ next: (rows) => this.vehicleTargets = Array.isArray(rows) ? rows : [], error: () => this.vehicleTargets = [] });
   }
 
   loadSpecificRequirements(resourceType: 'employee' | 'vehicle', numeroCliente: string): void {
-    this.http.get<any[]>(this.globalService.url + `admin/customer-specific-resources/${resourceType}/customer/${numeroCliente}`, { headers: this.globalService.headers }).subscribe({
+    this.trackLoad(this.http.get<any[]>(this.globalService.url + `admin/customer-specific-resources/${resourceType}/customer/${numeroCliente}`, { headers: this.globalService.headers })).subscribe({
       next: (rows) => {
         const selection: { [id: number]: boolean } = {};
         for (const row of rows || []) selection[Number(row.resourceId)] = true;
@@ -222,10 +251,10 @@ export class EditCustomerComponent {
   }
 
   loadStaffRequirements(numeroCliente: string): void {
-    this.http
+    this.trackLoad(this.http
       .get<any[]>(this.globalService.url + `admin/employee-categories/customer/${numeroCliente}`, {
         headers: this.globalService.headers,
-      })
+      }))
       .subscribe({
         next: (rows) => {
           const counts: { [categoryId: number]: number } = {};
@@ -241,10 +270,10 @@ export class EditCustomerComponent {
   }
 
   loadEquipmentRequirements(numeroCliente: string): void {
-    this.http
+    this.trackLoad(this.http
       .get<any[]>(this.globalService.url + `equipment/customer/${numeroCliente}`, {
         headers: this.globalService.headers,
-      })
+      }))
       .subscribe({
         next: (rows) => {
           const counts: { [targetKey: string]: number } = {};
@@ -262,7 +291,7 @@ export class EditCustomerComponent {
   }
 
   loadResourceRequirements(resourceType: 'vehicle' | 'equipment', numeroCliente: string): void {
-    this.http.get<any[]>(this.globalService.url + `admin/resource-categories/${resourceType}/customer/${numeroCliente}`, { headers: this.globalService.headers }).subscribe({
+    this.trackLoad(this.http.get<any[]>(this.globalService.url + `admin/resource-categories/${resourceType}/customer/${numeroCliente}`, { headers: this.globalService.headers })).subscribe({
       next: (rows) => {
         const counts: { [categoryId: number]: number } = {};
         for (const row of rows || []) counts[Number(row.categoryId)] = Number(row.requiredCount) || 0;
@@ -303,8 +332,8 @@ export class EditCustomerComponent {
         { headers: this.globalService.headers },
       )
       .subscribe({
-        next: () => this.saveSpecificRequirements('employee', numeroCliente).then(done).catch(done),
-        error: () => this.saveSpecificRequirements('employee', numeroCliente).then(done).catch(done),
+        next: () => this.saveSpecificRequirements('employee', numeroCliente).then(done).catch(() => { this.relatedSaveFailed = true; done(); }),
+        error: () => { this.relatedSaveFailed = true; this.saveSpecificRequirements('employee', numeroCliente).then(done).catch(() => { this.relatedSaveFailed = true; done(); }); },
       });
   }
 
@@ -319,20 +348,22 @@ export class EditCustomerComponent {
       )
       .subscribe({
         next: () => done(),
-        error: () => done(),
+        error: () => { this.relatedSaveFailed = true; done(); },
       });
   }
 
   private async saveResourceRequirements(numeroCliente: string, done: () => void): Promise<void> {
     if (this.canConfigureVehicleRequirements) {
-      await this.http.post(this.globalService.url + `admin/resource-categories/vehicle/customer/${numeroCliente}`, { requirements: this.vehicleRequirementMode === 'category' ? this.buildCategoryRequirements(this.vehicleCategories, this.vehicleRequirementCounts) : [] }, { headers: this.globalService.headers }).toPromise().catch(() => {});
-      await this.saveSpecificRequirements('vehicle', numeroCliente).catch(() => {});
+      await this.http.post(this.globalService.url + `admin/resource-categories/vehicle/customer/${numeroCliente}`, { requirements: this.vehicleRequirementMode === 'category' ? this.buildCategoryRequirements(this.vehicleCategories, this.vehicleRequirementCounts) : [] }, { headers: this.globalService.headers }).toPromise().catch(() => { this.relatedSaveFailed = true; });
+      await this.saveSpecificRequirements('vehicle', numeroCliente).catch(() => { this.relatedSaveFailed = true; });
     }
-    if (this.canConfigureEquipmentRequirements) await this.http.post(this.globalService.url + `admin/resource-categories/equipment/customer/${numeroCliente}`, { requirements: this.equipmentRequirementMode === 'category' ? this.buildCategoryRequirements(this.equipmentCategories, this.equipmentCategoryRequirementCounts) : [] }, { headers: this.globalService.headers }).toPromise().catch(() => {});
+    if (this.canConfigureEquipmentRequirements) await this.http.post(this.globalService.url + `admin/resource-categories/equipment/customer/${numeroCliente}`, { requirements: this.equipmentRequirementMode === 'category' ? this.buildCategoryRequirements(this.equipmentCategories, this.equipmentCategoryRequirementCounts) : [] }, { headers: this.globalService.headers }).toPromise().catch(() => { this.relatedSaveFailed = true; });
     done();
   }
 
   private caricaClienteFromDb(numeroCliente: string): void {
+    const generation = ++this.loadGeneration;
+    this.loadingCustomer = true;
     this.portalCustomerId = '';
     this.http
       .post(this.globalService.url + 'customers/getCustomer', { numeroCliente }, {
@@ -340,6 +371,8 @@ export class EditCustomerComponent {
       })
       .subscribe({
         next: (res: any) => {
+          if (generation !== this.loadGeneration) return;
+          this.loadingCustomer = false;
           if (res && res[0]) {
             this.customerModelService.reset();
             Object.assign(this.customerModelService as any, res[0]);
@@ -350,9 +383,14 @@ export class EditCustomerComponent {
             if (this.canConfigureEquipmentRequirements) { this.loadEquipmentRequirements(customerId); this.loadResourceRequirements('equipment', customerId); }
             if (this.canConfigureVehicleRequirements) { this.loadResourceRequirements('vehicle', customerId); this.loadSpecificRequirements('vehicle', customerId); }
             if (this.canConfigureCustomerDeadlineCategories) this.loadCustomerDeadlineCategoryAssignments(customerId);
+          } else {
+            this.customerLoadError = 'Cliente non disponibile. Torna all’elenco o riprova il caricamento.';
           }
         },
         error: (err) => {
+          if (generation !== this.loadGeneration) return;
+          this.loadingCustomer = false;
+          this.customerLoadError = 'Impossibile caricare il cliente. Riprova il caricamento.';
           console.error('Errore caricamento cliente:', err);
         },
       });
@@ -556,6 +594,9 @@ export class EditCustomerComponent {
   }
 
   editCustomer(): void {
+    if (this.saving || !this.customerReady) return;
+    this.customerSaveError = '';
+    this.relatedSaveFailed = false;
     const source = this.customerModelService as unknown as Record<string, any>;
     this.validationErrors = {};
     if (!this.validateAccessHours()) return;
@@ -588,6 +629,7 @@ export class EditCustomerComponent {
     );
     if (this.workRegisterConfig !== undefined) (body as Record<string, any>)['workRegisterConfig'] = this.workRegisterConfig;
 
+    this.saving = true;
     this.http
       .post(this.globalService.url + 'customers/edit', body, {
         headers: this.globalService.headers,
@@ -598,13 +640,21 @@ export class EditCustomerComponent {
           const numeroCliente = String(body.numeroCliente || '').trim();
           this.saveStaffRequirements(numeroCliente, () => {
             this.saveResourceRequirements(numeroCliente, () => this.saveEquipmentRequirements(numeroCliente, () => {
-              this.saveCustomerDeadlineCategories(numeroCliente).finally(() => {
+              this.saveCustomerDeadlineCategories(numeroCliente).catch(() => { this.relatedSaveFailed = true; }).then(() => {
+                this.saving = false;
+                if (this.destroyed) return;
+                if (this.relatedSaveFailed) {
+                  this.customerSaveError = 'I dati del cliente sono stati aggiornati, ma alcune impostazioni collegate non sono state salvate. Le modifiche sono ancora nel modulo: riprova il salvataggio.';
+                  return;
+                }
                 this.customerModelService.reset(); this.router.navigateByUrl('/homeAdmin/listCustomer');
               });
             }));
           });
         },
         error: (err) => {
+          this.saving = false;
+          if (this.destroyed) return;
           this.popup.showError(this.parseServerError(err));
         },
       });

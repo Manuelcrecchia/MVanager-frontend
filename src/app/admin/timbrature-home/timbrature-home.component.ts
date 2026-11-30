@@ -3,14 +3,6 @@ import { HttpClient } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { GlobalService } from '../../service/global.service';
 
-interface WarehouseStampingLocation {
-  latitude?: number | null;
-  longitude?: number | null;
-  tagId: string;
-  locationId: string;
-  label: string;
-}
-
 @Component({
   selector: 'app-timbrature-home',
   templateUrl: './timbrature-home.component.html',
@@ -30,16 +22,6 @@ export class TimbratureHomeComponent implements OnInit {
     warehouseLabel: 'Magazzino',
     warehouseLocations: [{ tagId: 'MAGAZZINO', locationId: '__warehouse__', label: 'Magazzino' }],
   };
-  stampingSettingsForm = {
-    locationRadiusMeters: 200,
-    warehouseLocations: [{ tagId: 'MAGAZZINO', locationId: '__warehouse__', label: 'Magazzino', latitude: null as number | null, longitude: null as number | null }],
-    allowCustomerTagFallback: false,
-    compareWithShifts: true,
-    splitWarehouseStampings: false,
-  };
-  settingsSaving = false;
-  settingsMessage = '';
-  settingsError = '';
   employeeSearch = '';
 
   constructor(
@@ -114,90 +96,6 @@ loadEmployees(silent = false): void {
     return this.stampingConfig?.mode === 'warehouse';
   }
 
-  canManageStampingSettings(): boolean {
-    return this.global.hasPermission('STAMPING_WAREHOUSES_MANAGE');
-  }
-
-  addWarehouseLocation(): void {
-    this.stampingSettingsForm.warehouseLocations.push({
-      tagId: '',
-      locationId: `__warehouse_${this.stampingSettingsForm.warehouseLocations.length + 1}__`,
-      label: '',
-      latitude: null,
-      longitude: null,
-    });
-  }
-
-  removeWarehouseLocation(index: number): void {
-    if (this.stampingSettingsForm.warehouseLocations.length <= 1) return;
-    this.stampingSettingsForm.warehouseLocations =
-      this.stampingSettingsForm.warehouseLocations.filter((_, i) => i !== index);
-  }
-
-  saveStampingSettings(): void {
-    this.settingsMessage = '';
-    this.settingsError = '';
-
-    const warehouseLocations = this.stampingSettingsForm.warehouseLocations
-      .map((location) => ({
-        tagId: String(location.tagId || '').trim(),
-        locationId: String(location.locationId || '').trim(),
-        label: String(location.label || '').trim(),
-        latitude: location.latitude,
-        longitude: location.longitude,
-      }))
-      .filter((location) => location.tagId || location.locationId || location.label);
-
-    if (!warehouseLocations.length) {
-      this.settingsError = 'Inserisci almeno una sede.';
-      return;
-    }
-
-    const missing = warehouseLocations.find((location) =>
-      !location.tagId || !location.locationId || !location.label
-    );
-    if (missing) {
-      this.settingsError = 'Ogni sede deve avere tag NFC, ID interno ed etichetta.';
-      return;
-    }
-
-    const duplicatedTag = this.hasDuplicate(warehouseLocations.map((location) => location.tagId));
-    if (duplicatedTag) {
-      this.settingsError = 'Ci sono tag NFC duplicati.';
-      return;
-    }
-
-    const duplicatedLocation = this.hasDuplicate(warehouseLocations.map((location) => location.locationId));
-    if (duplicatedLocation) {
-      this.settingsError = 'Ci sono ID sede interni duplicati.';
-      return;
-    }
-
-    this.settingsSaving = true;
-    this.http
-      .post<any>(`${this.global.url}admin/settings/stamping`, {
-        locationRadiusMeters: this.stampingSettingsForm.locationRadiusMeters,
-        warehouseLocations,
-        allowCustomerTagFallback: this.stampingSettingsForm.allowCustomerTagFallback,
-        compareWithShifts: this.stampingSettingsForm.compareWithShifts,
-        splitWarehouseStampings: this.stampingSettingsForm.splitWarehouseStampings,
-      })
-      .subscribe({
-        next: (res) => {
-          this.settingsSaving = false;
-          this.settingsMessage = res?.message || 'Impostazioni timbrature salvate.';
-          if (res?.stampingConfig) {
-            this.applyStampingConfig(res.stampingConfig);
-          }
-          this.loadEmployees();
-        },
-        error: (err) => {
-          this.settingsSaving = false;
-          this.settingsError = err?.error?.error || 'Errore durante il salvataggio.';
-        },
-      });
-  }
-
   getWarehouseModeLabel(): string {
     const locations = Array.isArray(this.stampingConfig?.warehouseLocations)
       ? this.stampingConfig.warehouseLocations
@@ -225,47 +123,5 @@ loadEmployees(silent = false): void {
       .trim();
   }
 
-  private applyStampingConfig(config: any): void {
-    this.stampingConfig = config || this.stampingConfig;
-    const locations = Array.isArray(this.stampingConfig?.warehouseLocations)
-      ? this.stampingConfig.warehouseLocations
-      : [];
-    const fallback = {
-      tagId: this.stampingConfig?.warehouseTagId || 'MAGAZZINO',
-      locationId: this.stampingConfig?.warehouseLocationId || '__warehouse__',
-      label: this.stampingConfig?.warehouseLabel || 'Magazzino',
-      latitude: null as number | null,
-      longitude: null as number | null,
-    };
-    const warehouseLocations = locations
-      .map((location: any) => ({
-        tagId: String(location?.tagId || '').trim(),
-        locationId: String(location?.locationId || '').trim(),
-        label: String(location?.label || '').trim(),
-        latitude: location.latitude ?? null,
-        longitude: location.longitude ?? null,
-      }))
-      .filter((location: WarehouseStampingLocation) =>
-        location.tagId || location.locationId || location.label
-      );
-
-    this.stampingSettingsForm = {
-      locationRadiusMeters: this.stampingConfig.locationRadiusMeters || 200,
-      warehouseLocations: warehouseLocations.length ? warehouseLocations : [fallback],
-      allowCustomerTagFallback: this.stampingConfig?.allowCustomerTagFallback === true,
-      compareWithShifts: this.stampingConfig?.compareWithShifts !== false,
-      splitWarehouseStampings: this.stampingConfig?.splitWarehouseStampings === true,
-    };
-  }
-
-  private hasDuplicate(values: string[]): boolean {
-    const seen = new Set<string>();
-    for (const value of values) {
-      const key = String(value || '').trim().toLowerCase();
-      if (!key) continue;
-      if (seen.has(key)) return true;
-      seen.add(key);
-    }
-    return false;
-  }
+  private applyStampingConfig(config: any): void { this.stampingConfig = config || this.stampingConfig; }
 }

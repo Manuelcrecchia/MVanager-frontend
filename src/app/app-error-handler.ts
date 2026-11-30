@@ -12,7 +12,7 @@ export class AppErrorHandler implements ErrorHandler {
   ) {}
 
   handleError(error: unknown): void {
-    console.error('[AppErrorHandler] Errore non gestito:', error);
+    console.error('[AppErrorHandler] Errore non gestito:', (error as any)?.message || (error as any)?.rejection?.message || '', (error as any)?.stack || '', error);
 
     const message = this.extractMessage(error);
     const now = Date.now();

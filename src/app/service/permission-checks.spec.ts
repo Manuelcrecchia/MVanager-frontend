@@ -23,7 +23,7 @@ describe('Runtime permission checks', () => {
   });
 
   it('does not submit writes from read-only invoice, accounting and attendance pages', async () => {
-    const readonly: any = { canManage: false, canTransmitInvoice: () => false };
+    const readonly: any = { canManage: false, canTransmitInvoice: () => false, canStartMutation: (InvoicesComponent.prototype as any).canStartMutation };
     // No HTTP service is provided: each action must stop before attempting a write.
     InvoicesComponent.prototype.save.call(readonly);
     InvoicesComponent.prototype.send.call(readonly);

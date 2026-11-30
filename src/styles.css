@@ -558,6 +558,11 @@ td input {
   position: relative;
 }
 
+/* Keep counters anchored to the action button, not Material's inner label. */
+.mv-record-action.mv-note-badge-anchor .mdc-button__label {
+  position: static;
+}
+
 .mv-note-unread-badge {
   position: absolute;
   top: -5px;

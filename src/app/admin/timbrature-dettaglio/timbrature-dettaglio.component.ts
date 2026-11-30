@@ -15,6 +15,12 @@ export class TimbratureDettaglioComponent implements OnInit {
   refreshRealtimeData(): void | boolean | Promise<void | boolean> {
     this.loadTimbrature(true);
   }
+  canRequestRegister(work:any):boolean {
+    return !!work?.customerId&&!work.summary&&!['warehouse','standalone'].includes(work.targetType)&&this.global.hasFeature('workRegister')&&this.global.hasPermission('WORK_REGISTER_REQUEST')&&this.global.hasPermission('WORK_REGISTER_VIEW')&&this.global.hasPermission('EMPLOYEE_VIEW');
+  }
+  requestRegister(work:any):void {
+    if(this.canRequestRegister(work))void this.router.navigate(['/homeAdmin/listCustomer',work.customerId,'work-registers'],{queryParams:{employeeId:this.employeeId,workDate:this.date}});
+  }
   employeeId!: number;
   employee: any;
   date!: string;

@@ -54,6 +54,7 @@ import { LeaveSettingsComponent } from './admin/leave-settings/leave-settings.co
 import { RiepilogoPresenzeEditabileComponent } from './admin/riepilogo-presenze-editabile/riepilogo-presenze-editabile.component';
 import { RiepilogoOreClientiComponent } from './admin/riepilogo-ore-clienti/riepilogo-ore-clienti.component';
 
+import { StampingSettingsComponent } from './admin/stamping-settings/stamping-settings.component';
 import { TimbratureHomeComponent } from './admin/timbrature-home/timbrature-home.component';
 import { TimbratureDettaglioComponent } from './admin/timbrature-dettaglio/timbrature-dettaglio.component';
 import { QuoteAcceptComponent } from './public/quote-accept/quote-accept.component';
@@ -225,6 +226,9 @@ const routes: Routes = [
         component: PermissionDetailComponent,
         canActivate: [AuthGuard, AuthLevelGuard],
         data: { permission: 'EMPLOYEE_PERMITS_VIEW' },
+      },
+      {
+        path: 'stampingSettings', component: StampingSettingsComponent, canActivate: [AuthGuard, AuthLevelGuard], data: { permission: 'STAMPING_WAREHOUSES_MANAGE' },
       },
       {
         path: 'timbratureHome',
@@ -978,6 +982,9 @@ const routes: Routes = [
   },
 
   // timbrature
+  {
+    path: 'stampingSettings', component: StampingSettingsComponent, canActivate: [AdminShellRedirectGuard, AuthGuard, AuthLevelGuard], data: { permission: 'STAMPING_WAREHOUSES_MANAGE' },
+  },
   {
     path: 'timbratureHome',
     component: TimbratureHomeComponent,

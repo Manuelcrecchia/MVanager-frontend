@@ -10,6 +10,7 @@ import { GlobalService } from '../service/global.service';
 })
 export class GestioneTagClienteComponent {
   numeroCliente: any;
+  tagCode = '';
   posizioneTag: string = '';
   immagineAttuale: string | null = null;
   nuovaImmagine: File | null = null;
@@ -38,6 +39,7 @@ export class GestioneTagClienteComponent {
         }
       )
       .subscribe((res: any) => {
+        this.tagCode = res.tagCode || '';
         this.posizioneTag = res.posizioneTag || '';
         if (res.immagine) {
           this.immagineAttuale = new URL(`private-images/admin/tags/${encodeURIComponent(this.numeroCliente)}?v=${encodeURIComponent(res.immagine)}`, this.globalService.url).toString();

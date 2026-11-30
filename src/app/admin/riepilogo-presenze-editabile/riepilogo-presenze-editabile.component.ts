@@ -4,6 +4,7 @@ import { HttpClient } from '@angular/common/http';
 import { GlobalService } from '../../service/global.service';
 import { Subject, debounceTime, lastValueFrom } from 'rxjs';
 import { Router } from '@angular/router';
+import { isOfflinePending } from '../../offline/offline.service';
 
 @Component({
   selector: 'app-riepilogo-presenze-editabile',
@@ -18,7 +19,9 @@ export class RiepilogoPresenzeEditabileComponent implements OnInit {
     return this.caricaPresenze(true);
   }
   private pendingSaves = 0;
-  private pendingNotes = new Set<number>();
+  private pendingNotes = new Set<string>();
+  saveNotice = '';
+  ngOnDestroy(): void { for (const subject of Object.values(this.noteChanges)) subject.complete(); }
   mesi = [
     { nome: 'Gennaio', valore: '01' },
     { nome: 'Febbraio', valore: '02' },
@@ -46,7 +49,7 @@ export class RiepilogoPresenzeEditabileComponent implements OnInit {
   showArchived = false;
   viewMode: 'day' | 'month' = 'day';
 
-  private noteChanges: { [id: number]: Subject<string> } = {};
+  private noteChanges: { [key: string]: Subject<{ nota: string; mese: string; anno: number }> } = {};
 
   private get workCategoryLabel(): string {
     return this.globalService.getAttendanceWorkCategoryLabel();
@@ -368,6 +371,7 @@ async caricaPresenze(silent = false): Promise<void | boolean> {
         next: () => { this.pendingSaves--; },
         error: (err) => {
           this.pendingSaves--;
+          if (isOfflinePending(err)) { this.saveNotice = 'Modifica conservata sul dispositivo per la sincronizzazione automatica.'; return; }
           console.error('Errore salvataggio cella:', err);
           alert(this.parseServerError(err));
         },
@@ -445,20 +449,21 @@ async caricaPresenze(silent = false): Promise<void | boolean> {
   onNotaChange(dip: any) {
     if (!this.canManage) return;
     const id = dip.id;
-    this.pendingNotes.add(id);
+    const key = `${this.annoSelezionato}:${this.meseSelezionato}:${id}`;
+    this.pendingNotes.add(key);
 
-    if (!this.noteChanges[id]) {
-      this.noteChanges[id] = new Subject<string>();
+    if (!this.noteChanges[key]) {
+      this.noteChanges[key] = new Subject<{ nota: string; mese: string; anno: number }>();
 
-      this.noteChanges[id]
+      this.noteChanges[key]
         .pipe(debounceTime(700))
-        .subscribe((val) => this.salvaNotaSingola(dip, val));
+        .subscribe((val) => this.salvaNotaSingola(dip, val.nota, val.mese, val.anno));
     }
 
-    this.noteChanges[id].next(dip.note);
+    this.noteChanges[key].next({ nota: dip.note, mese: this.meseSelezionato, anno: this.annoSelezionato });
   }
 
-  async salvaNotaSingola(dip: any, nota: string) {
+  async salvaNotaSingola(dip: any, nota: string, mese = this.meseSelezionato, anno = this.annoSelezionato) {
     if (!this.canManage) return;
     try {
       await this.http
@@ -466,16 +471,17 @@ async caricaPresenze(silent = false): Promise<void | boolean> {
           `${this.globalService.url}admin/attendanceEdit/saveEditableNote`,
           {
             employeeId: dip.id,
-            mese: this.meseSelezionato,
-            anno: this.annoSelezionato,
+            mese,
+            anno,
             nota,
           }
         )
         .toPromise();
 
       console.log('✔ Nota salvata');
-      if (dip.note === nota) this.pendingNotes.delete(dip.id);
+      if (dip.note === nota) this.pendingNotes.delete(`${anno}:${mese}:${dip.id}`);
     } catch (err) {
+      if (isOfflinePending(err)) { this.saveNotice = 'Nota conservata sul dispositivo per la sincronizzazione automatica.'; return; }
       console.error('❌ Errore salvataggio nota editabile:', err);
       alert(this.parseServerError(err));
     }

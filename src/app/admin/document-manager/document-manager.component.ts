@@ -10,7 +10,7 @@ import { ActivatedRoute, ParamMap, Router } from '@angular/router';
 import { PopupServiceService } from '../../componenti/popup/popup-service.service';
 import { HttpClient } from '@angular/common/http';
 import { GlobalService } from '../../service/global.service';
-import { firstValueFrom, Subscription } from 'rxjs';
+import { firstValueFrom, Subscription, finalize } from 'rxjs';
 import { ContactRequirementPromptService } from '../../service/contact-requirement-prompt.service';
 
 @Component({
@@ -40,6 +40,12 @@ export class DocumentManagerComponent implements OnInit, OnDestroy {
   documentSearch: string = '';
   isFileDragActive = false;
   isUploading = false;
+  private documentMutation = false;
+  private destroyed = false;
+  private folderRequest = 0;
+  private fileRequest = 0;
+  private previewRequest = 0;
+  get documentBusy(): boolean { return this.isUploading || this.documentMutation; }
   sharingBusy = false;
   sharingError = '';
   sharingNotice = '';
@@ -92,6 +98,8 @@ export class DocumentManagerComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.destroyed = true;
+    this.folderRequest++; this.fileRequest++; this.previewRequest++;
     this.routeParamsSubscription?.unsubscribe();
     this.routeQuerySubscription?.unsubscribe();
   }
@@ -111,13 +119,13 @@ export class DocumentManagerComponent implements OnInit, OnDestroy {
         ...documentFolderEntry(folder),
         locked: this.isDeadlineManagedFolder(folder.name),
       })),
-      ...this.files.map(file => ({ id: 'file:' + file.filename, name: this.displayFileName(file), kind: 'file' as const, data: file, size: file.size, modifiedAt: file.uploadedAt || file.updatedAt, locked: file.managedBy === 'deadline', detail: file.viewed ? 'Visualizzato' : '', customerVisibility:file.customerVisibility })),
+      ...this.files.map(file => ({ id: 'file:' + file.filename, name: this.displayFileName(file), kind: 'file' as const, data: file, size: file.size, modifiedAt: file.uploadedAt || file.updatedAt, locked: file.managedBy === 'deadline', renameLocked: file.managedBy === 'invoice', detail: file.viewed ? 'Visualizzato' : '', customerVisibility:file.customerVisibility })),
     ];
     return this.explorerCache;
   }
 
   navigateExplorer(path: string): void {
-    if (this.isUploading) return;
+    if (this.documentBusy) return;
     this.selectedFolder = path;
     this.documentSearch = '';
     this.folders = [];
@@ -145,7 +153,7 @@ export class DocumentManagerComponent implements OnInit, OnDestroy {
 
   onExplorerAction(event: DocumentExplorerAction): void {
     const { type, entry } = event;
-    if (this.isUploading) return;
+    if (this.documentBusy) return;
     if (['share-customer','hide-customer','inherit-customer'].includes(type)) { void this.shareWithCustomer(event); return; }
     if (entry.kind === 'folder') {
       if (type === 'open') this.navigateExplorer([this.selectedFolder, entry.data].filter(Boolean).join('/'));
@@ -477,6 +485,7 @@ export class DocumentManagerComponent implements OnInit, OnDestroy {
   }
 
   loadFolders(): void {
+    const request = ++this.folderRequest;
     const requestedFolder = this.selectedFolder;
     const userId = this.userId;
     const prefix = this.prefix;
@@ -488,12 +497,14 @@ export class DocumentManagerComponent implements OnInit, OnDestroy {
       })
       .subscribe({
         next: (folders) => {
+          if (this.destroyed || request !== this.folderRequest) return;
           if (requestedFolder !== this.selectedFolder || userId !== this.userId || prefix !== this.prefix) return;
           this.folders = folders.map(folder => typeof folder === 'string' ? { name: folder } : folder);
           this.foldersLoaded = true;
           this.tryApplyDocumentRouteTarget();
         },
         error: (err) => {
+          if (this.destroyed || request !== this.folderRequest) return;
           if (requestedFolder !== this.selectedFolder || userId !== this.userId || prefix !== this.prefix) return;
           if (this.globalService.consultationOnly) {
             this.documentAccessError = this.parseServerError(err);
@@ -506,6 +517,7 @@ export class DocumentManagerComponent implements OnInit, OnDestroy {
   }
 
   createFolder(): void {
+    if (this.documentBusy || this.destroyed) return;
     if (!this.newFolderName.trim()) return alert('Inserisci un nome');
     if (this.isDeadlineManagedFolder(this.newFolderName.trim())) {
       return alert('La cartella Scadenze è gestita automaticamente dalle scadenze.');
@@ -515,13 +527,16 @@ export class DocumentManagerComponent implements OnInit, OnDestroy {
       folder: this.joinPath(this.selectedFolder, this.newFolderName.trim()),
     });
 
+    const context = `${this.prefix}:${this.userId}:${this.selectedFolder}`;
+    this.documentMutation = true;
     this.http
       .post(this.globalService.url + 'documents/createFolder', body, {
         headers: this.globalService.headers,
         responseType: 'text',
-      })
+      }).pipe(finalize(() => this.documentMutation = false))
       .subscribe({
         next: () => {
+          if (this.destroyed || context !== `${this.prefix}:${this.userId}:${this.selectedFolder}`) return;
           this.newFolderName = '';
           this.loadFolders();
         },
@@ -532,50 +547,49 @@ export class DocumentManagerComponent implements OnInit, OnDestroy {
       });
   }
 
+  private documentContext(): string { return `${this.prefix}:${this.userId}:${this.selectedFolder}`; }
+  private async mutateDocument(action: (context: string) => Promise<void>): Promise<void> {
+    if (this.documentBusy || this.destroyed) return;
+    const context = this.documentContext();
+    this.documentMutation = true;
+    try { await action(context); }
+    catch (err) { if (!this.destroyed) this.appDialog.showHttpError(err, 'Operazione sul documento non completata.'); }
+    finally { this.documentMutation = false; }
+  }
+
   async deleteFolder(folder: string): Promise<void> {
-    if (this.isDeadlineManagedFolder(folder)) {
-      return alert('La cartella Scadenze è gestita automaticamente dalle scadenze.');
-    }
-
-    if (!await this.appDialog.confirm(`Eliminare la cartella "${folder}"?`)) return;
-
-    const body = this.getPayload({ folder: this.joinPath(this.selectedFolder, folder) });
-
-    this.http
-      .post(this.globalService.url + 'documents/deleteFolder', body, {
-        headers: this.globalService.headers,
-        responseType: 'text',
-      })
-      .subscribe({
-        next: () => {
-          this.refreshDirectory();
-        },
-        error: (err) => {
-          console.error('Errore eliminazione cartella:', err);
-          alert(this.parseServerError(err));
-        },
-      });
+    if (this.isDeadlineManagedFolder(folder)) { alert('La cartella Scadenze è gestita automaticamente dalle scadenze.'); return; }
+    await this.mutateDocument(async context => {
+      if (!await this.appDialog.confirm(`Eliminare la cartella "${folder}"?`) || this.destroyed || context !== this.documentContext()) return;
+      const body = this.getPayload({ folder: this.joinPath(this.selectedFolder, folder) });
+      await firstValueFrom(this.http.post(this.globalService.url + 'documents/deleteFolder', body, { headers: this.globalService.headers, responseType: 'text' }));
+      if (!this.destroyed && context === this.documentContext()) this.refreshDirectory();
+    });
   }
 
   selectFolder(folder: string): void {
+    if (this.documentBusy) return;
     this.selectedFolder = this.joinPath(this.selectedFolder, folder);
     this.documentSearch = '';
     this.refreshDirectory();
   }
 
   selectRoot(): void {
+    if (this.documentBusy) return;
     this.selectedFolder = '';
     this.documentSearch = '';
     this.refreshDirectory();
   }
 
   goUp(): void {
+    if (this.documentBusy) return;
     this.selectedFolder = this.parentPath(this.selectedFolder);
     this.documentSearch = '';
     this.refreshDirectory();
   }
 
   private clearFilePreview(): void {
+    this.previewRequest++;
     this.pdfBase64 = '';
     this.imageBase64 = '';
     this.fileBlob = null;
@@ -584,6 +598,7 @@ export class DocumentManagerComponent implements OnInit, OnDestroy {
   }
 
   loadFiles(): void {
+    const request = ++this.fileRequest;
     const requestedFolder = this.selectedFolder;
     const userId = this.userId;
     const prefix = this.prefix;
@@ -596,6 +611,7 @@ export class DocumentManagerComponent implements OnInit, OnDestroy {
       })
       .subscribe({
         next: (res) => {
+          if (this.destroyed || request !== this.fileRequest) return;
           if (requestedFolder !== this.selectedFolder || userId !== this.userId || prefix !== this.prefix) return;
           try {
             this.files = JSON.parse(res);
@@ -604,6 +620,7 @@ export class DocumentManagerComponent implements OnInit, OnDestroy {
           } catch {}
         },
         error: (err) => {
+          if (this.destroyed || request !== this.fileRequest) return;
           if (requestedFolder !== this.selectedFolder || userId !== this.userId || prefix !== this.prefix) return;
           if (this.globalService.consultationOnly) {
             this.documentAccessError = this.parseServerError(err);
@@ -654,7 +671,7 @@ export class DocumentManagerComponent implements OnInit, OnDestroy {
   }
 
   private async uploadFiles(files: File[], resetInput?: () => void): Promise<void> {
-    if (this.isUploading) return;
+    if (this.documentBusy) return;
     if (this.isDeadlineManagedFolder()) {
       resetInput?.();
       return alert('La cartella Scadenze è gestita automaticamente dalle scadenze.');
@@ -763,6 +780,7 @@ export class DocumentManagerComponent implements OnInit, OnDestroy {
     if (!filename) return;
 
     this.clearFilePreview();
+    const request = this.previewRequest;
     this.currentFilename = filename; // 👈 IMPORTANTE
     this.fileType = this.getFileType(this.displayFileName(fileOrName) || filename);
 
@@ -776,12 +794,14 @@ export class DocumentManagerComponent implements OnInit, OnDestroy {
       })
       .subscribe({
         next: (blob) => {
+          if (this.destroyed || request !== this.previewRequest) return;
           this.fileBlob = blob;
 
           if (this.fileType === 'pdf') {
             // Convert blob to base64 for PDF viewer
             const reader = new FileReader();
             reader.onload = () => {
+              if (this.destroyed || request !== this.previewRequest) return;
               this.pdfBase64 = (reader.result as string).split(',')[1];
             };
             reader.readAsDataURL(blob);
@@ -789,12 +809,14 @@ export class DocumentManagerComponent implements OnInit, OnDestroy {
             // Convert blob to base64 for image preview
             const reader = new FileReader();
             reader.onload = () => {
+              if (this.destroyed || request !== this.previewRequest) return;
               this.imageBase64 = reader.result as string;
             };
             reader.readAsDataURL(blob);
           }
         },
         error: (err) => {
+          if (this.destroyed || request !== this.previewRequest) return;
           console.error('Errore caricamento file:', err);
           alert('Errore durante il caricamento dei dati');
         },
@@ -885,86 +907,34 @@ export class DocumentManagerComponent implements OnInit, OnDestroy {
   }
 
   async renameFile(file: any): Promise<void> {
-    const currentName = this.displayFileName(file);
-    const requestedName = await this.appDialog.prompt(
-      'Scegli il nuovo nome da mostrare per questo file.',
-      currentName,
-      'Rinomina file',
-      { inputLabel: 'Nome file', confirmLabel: 'Rinomina' },
-    );
-    if (requestedName === null) return;
-
-    const newName = requestedName.trim();
-    if (!newName) return alert('Inserisci un nome valido');
-    if (newName === currentName) return;
-
-    const oldFilename = file.filename;
-    const body = this.getPayload({
-      folder: this.selectedFolder,
-      filename: oldFilename,
-      newName,
+    await this.mutateDocument(async context => {
+      const currentName = this.displayFileName(file);
+      const requestedName = await this.appDialog.prompt('Scegli il nuovo nome da mostrare per questo file.', currentName, 'Rinomina file', { inputLabel: 'Nome file', confirmLabel: 'Rinomina' });
+      if (requestedName === null || this.destroyed || context !== this.documentContext()) return;
+      const newName = requestedName.trim();
+      if (!newName) { alert('Inserisci un nome valido'); return; }
+      if (newName === currentName) return;
+      const oldFilename = file.filename;
+      const response = await firstValueFrom(this.http.post<{ filename: string; displayName: string }>(this.globalService.url + 'documents/rename', this.getPayload({ folder: this.selectedFolder, filename: oldFilename, newName }), { headers: this.globalService.headers }));
+      if (this.destroyed || context !== this.documentContext()) return;
+      const renamedFile = { ...file, filename: response?.filename || oldFilename, displayName: response?.displayName || newName };
+      this.files = this.files.map(item => item.filename === oldFilename ? renamedFile : item);
+      if (this.currentFilename === oldFilename) { this.currentFilename = renamedFile.filename; this.fileType = this.getFileType(renamedFile.filename); }
     });
-
-    this.http
-      .post<{ filename: string; displayName: string }>(
-        this.globalService.url + 'documents/rename',
-        body,
-        { headers: this.globalService.headers },
-      )
-      .subscribe({
-        next: (response) => {
-          const renamedFile = {
-            ...file,
-            filename: response?.filename || oldFilename,
-            displayName: response?.displayName || newName,
-          };
-
-          this.files = this.files.map((item) =>
-            item.filename === oldFilename ? renamedFile : item,
-          );
-
-          if (this.currentFilename === oldFilename) {
-            this.currentFilename = renamedFile.filename;
-            this.fileType = this.getFileType(renamedFile.filename);
-          }
-        },
-        error: (err) => {
-          console.error('Errore rinomina file:', err);
-          alert(this.parseServerError(err));
-        },
-      });
   }
 
   async deleteFile(fileOrName: any): Promise<void> {
-    const filename = this.storedFileName(fileOrName);
-    if (!filename) return;
-
-    const file = this.files.find((item) => item?.filename === filename);
-    const displayName = this.displayFileName(file || fileOrName);
-    const confirmMessage =
-      file?.managedBy === 'deadline'
-        ? `Eliminare la copia in Documenti di "${displayName}"? L'allegato restera nella scadenza.`
-        : `Eliminare il file "${displayName}"?`;
-
-    if (!await this.appDialog.confirm(confirmMessage)) return;
-
-    const body = this.getPayload({ folder: this.selectedFolder, filename });
-
-    this.http
-      .post(this.globalService.url + 'documents/delete', body, {
-        headers: this.globalService.headers,
-        responseType: 'text',
-      })
-      .subscribe({
-        next: () => {
-          this.files = this.files.filter((f) => f.filename !== filename);
-          if (this.currentFilename === filename) this.clearFilePreview();
-        },
-        error: (err) => {
-          console.error('Errore eliminazione file:', err);
-          alert(this.parseServerError(err));
-        },
-      });
+    await this.mutateDocument(async context => {
+      const filename = this.storedFileName(fileOrName);
+      if (!filename) return;
+      const file = this.files.find(item => item?.filename === filename), displayName = this.displayFileName(file || fileOrName);
+      const message = file?.managedBy === 'deadline' ? `Eliminare la copia in Documenti di "${displayName}"? L'allegato restera nella scadenza.` : `Eliminare il file "${displayName}"?`;
+      if (!await this.appDialog.confirm(message) || this.destroyed || context !== this.documentContext()) return;
+      await firstValueFrom(this.http.post(this.globalService.url + 'documents/delete', this.getPayload({ folder: this.selectedFolder, filename }), { headers: this.globalService.headers, responseType: 'text' }));
+      if (this.destroyed || context !== this.documentContext()) return;
+      this.files = this.files.filter(item => item.filename !== filename);
+      if (this.currentFilename === filename) this.clearFilePreview();
+    });
   }
 
   back(): void {

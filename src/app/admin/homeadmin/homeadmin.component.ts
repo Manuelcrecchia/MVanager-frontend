@@ -168,6 +168,7 @@ export class HomeAdminComponent implements OnInit, OnDestroy {
     'settingsemployees',
     'shifts',
     'timbratureDettaglio',
+    'stampingSettings',
     'timbratureHome',
     'userSettings',
     'vehicle-deadlines',
@@ -923,6 +924,8 @@ export class HomeAdminComponent implements OnInit, OnDestroy {
   navigateToQuoteSettings() {
     this.navigateInHome('quoteSettings');
   }
+
+  navigateToStampingSettings() { this.navigateInHome('stampingSettings'); }
 
   navigateToEmailSettings() {
     this.navigateInHome('emailSettings');

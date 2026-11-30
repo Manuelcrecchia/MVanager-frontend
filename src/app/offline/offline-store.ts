@@ -150,7 +150,7 @@ export class OfflineStore {
       tx.oncomplete = () => intentConflict ? reject({ code: 'OFFLINE_BUSY' }) : resolve(result); tx.onerror = tx.onabort = () => reject(tx.error);
     });
   }
-  async claim(id: string, expectedHash?: string, leaseOwner?: string, abandonedOwner?: string): Promise<string | false> {
+  async claim(id: string, expectedHash?: string, leaseOwner?: string, abandonedOwner?: string, forCancellation = false): Promise<string | false> {
     const db = await this.open();
     return new Promise((resolve, reject) => {
       const tx = db.transaction('queue', 'readwrite'), store = tx.objectStore('queue');
@@ -158,7 +158,7 @@ export class OfflineStore {
       const request = store.get(id);
       request.onsuccess = () => {
         const row = request.result;
-        if (row && row.state === 'waiting' && (expectedHash === undefined || row.hash === expectedHash) && ((row.leaseUntil || 0) < Date.now() || !!abandonedOwner && row.leaseOwner === abandonedOwner)) {
+        if (row && (row.state === 'waiting' || forCancellation && row.state === 'blocked') && (expectedHash === undefined || row.hash === expectedHash) && ((row.leaseUntil || 0) < Date.now() || !!abandonedOwner && row.leaseOwner === abandonedOwner)) {
           row.leaseOwner = leaseOwner;
           const longUpload = row.body?.type === 'form' && /^(POST|PUT)$/i.test(row.method) && isDocumentUploadPath(row.url || row.path);
           // Keep a live upload owned by this tab until its client deadline expires.
@@ -219,7 +219,7 @@ export class OfflineStore {
         receipt.onsuccess = () => {
           const previous = rows.find(row => row.id === previousId) || receipt.result?.operation;
           if (!previous || previous.owner !== value.owner || (previous.leaseUntil || 0) > Date.now() || (previous.state === 'archived' || (previous.state === 'done' && !allowDone))) return;
-          if (rows.some(row => row.id !== previousId && row.intent === value.intent && row.owner === value.owner && row.state !== 'archived')) return;
+          if (value.intent && rows.some(row => row.id !== previousId && row.intent === value.intent && row.owner === value.owner && row.state !== 'archived')) return;
           const metadata = tx.objectStore('cache'), counter = metadata.get('queue-sequence');
           counter.onsuccess = () => {
             const sequence = Math.max(Date.now(), Number(counter.result?.value || 0) + 1);

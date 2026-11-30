@@ -551,9 +551,9 @@
 
       <!-- Recurrence toggle -->
       <div class="form-group form-inline" *ngIf="!editingSingleOccurrence && !isDeadlinePlanning && popupCustomerWarehouseMode === 'none'">
-        <label>Abilita Ricorrenza</label>
+        <label for="calendar-recurrence-enabled">Abilita Ricorrenza</label>
         <label class="toggle-switch">
-          <input type="checkbox" [(ngModel)]="recurrenceEnabled">
+          <input id="calendar-recurrence-enabled" type="checkbox" [(ngModel)]="recurrenceEnabled">
           <span class="toggle-slider"></span>
         </label>
       </div>
@@ -561,8 +561,8 @@
       <!-- Recurrence options -->
       <div class="recurrence-box" *ngIf="recurrenceEnabled && !editingSingleOccurrence && !isDeadlinePlanning && popupCustomerWarehouseMode === 'none'">
         <div class="form-group">
-          <label>Ripeti</label>
-          <select [(ngModel)]="recurrenceFreq" class="form-input">
+          <label for="calendar-recurrence-frequency">Ripeti</label>
+          <select id="calendar-recurrence-frequency" [(ngModel)]="recurrenceFreq" class="form-input">
             <option value="DAILY">Giornaliero</option>
             <option value="WEEKLY">Settimanale</option>
             <option value="MONTHLY">Mensile</option>
@@ -570,8 +570,8 @@
         </div>
 
         <div class="form-group form-inline">
-          <label>Ogni</label>
-          <input type="number" [(ngModel)]="recurrenceInterval" min="1" class="form-input small-num">
+          <label for="calendar-recurrence-interval">Ogni</label>
+          <input id="calendar-recurrence-interval" type="number" [(ngModel)]="recurrenceInterval" min="1" step="1" class="form-input small-num">
           <span class="unit-label">
             {{ recurrenceFreq==='DAILY' ? 'giorno/i' : recurrenceFreq==='WEEKLY' ? 'settimana/e' : 'mese/i' }}
           </span>
@@ -588,6 +588,48 @@
               {{ d[1] }}
             </button>
           </div>
+        </div>
+
+        <div *ngIf="recurrenceFreq==='MONTHLY'">
+          <div class="form-group">
+            <label for="calendar-monthly-mode">Ripeti nel mese</label>
+            <select id="calendar-monthly-mode" class="form-input" [(ngModel)]="recurrenceMonthlyMode" (ngModelChange)="recurrenceMonthlyEdited=true">
+              <option value="day">Un giorno fisso del mese</option>
+              <option value="weekday">Un giorno della settimana</option>
+            </select>
+          </div>
+          <div class="form-group" *ngIf="recurrenceMonthlyMode==='day'">
+            <label for="calendar-monthly-day">Giorno del mese</label>
+            <select id="calendar-monthly-day" class="form-input" [(ngModel)]="recurrenceMonthDay" (ngModelChange)="recurrenceMonthlyEdited=true">
+              <option *ngFor="let day of MONTH_DAYS" [ngValue]="day">{{ day }}</option>
+              <option [ngValue]="-1">Ultimo giorno del mese</option>
+              <option *ngIf="recurrenceMonthDay < -1" [ngValue]="recurrenceMonthDay">{{ -recurrenceMonthDay }}° giorno dalla fine del mese</option>
+            </select>
+            <small>Se scegli il 29, 30 o 31, i mesi senza quel giorno vengono saltati.</small>
+          </div>
+          <div *ngIf="recurrenceMonthlyMode==='weekday'">
+            <div class="form-group">
+              <label for="calendar-monthly-ordinal">Posizione nel mese</label>
+              <select id="calendar-monthly-ordinal" class="form-input" [(ngModel)]="recurrenceMonthOrdinal" (ngModelChange)="recurrenceMonthlyEdited=true">
+                <option [ngValue]="1">Primo</option>
+                <option [ngValue]="2">Secondo</option>
+                <option [ngValue]="3">Terzo</option>
+                <option [ngValue]="4">Quarto</option>
+                <option [ngValue]="5">Quinto</option>
+                <option [ngValue]="-1">Ultimo</option>
+                <option *ngIf="recurrenceMonthOrdinal===0" [ngValue]="0">Tutti</option>
+                <option *ngIf="recurrenceMonthOrdinal < -1" [ngValue]="recurrenceMonthOrdinal">{{ -recurrenceMonthOrdinal }}° dalla fine</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="calendar-monthly-weekday">Giorno della settimana</label>
+              <select id="calendar-monthly-weekday" class="form-input" [(ngModel)]="recurrenceMonthWeekday" (ngModelChange)="recurrenceMonthlyEdited=true">
+                <option *ngFor="let day of MONTH_WEEKDAYS" [value]="day[0]">{{ day[1] }}</option>
+              </select>
+              <small *ngIf="recurrenceMonthOrdinal===5">I mesi senza un quinto giorno della settimana selezionato vengono saltati.</small>
+            </div>
+          </div>
+          <p *ngIf="monthlyHasMultipleDays">Questa serie comprende più giorni. La configurazione attuale viene mantenuta finché non cambi lo schema mensile.</p>
         </div>
 
         <div class="form-group">

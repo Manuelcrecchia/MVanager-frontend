@@ -127,6 +127,7 @@ interface Invoice {
   lines: InvoiceLine[];
   payments?: InvoicePayment[];
   installments?: InvoiceInstallment[];
+  customerDocument?: { state: string; message?: string };
 }
 
 interface InvoiceEvent {
@@ -362,6 +363,7 @@ interface UnsentSdiReminderSettings {
 
 interface InvoiceSeriesCatalog { series: { code: string; label: string }[]; defaults: Record<string, string>; }
 interface InvoiceSettings {
+  customerDocuments?: { mode: 'off' | 'sent' | 'all'; available: boolean };
   seriesCatalog?: InvoiceSeriesCatalog;
   paymentTerms: InvoicePaymentTerm[];
   bankAccounts: InvoiceBankAccount[];
@@ -397,7 +399,7 @@ export class InvoicesComponent implements OnInit, OnDestroy {
   @ViewChild('invoiceEditor') private invoiceEditor?: ElementRef<HTMLElement>;
   private querySubscription?: Subscription;
   private pendingCustomerInvoiceId = '';
-  private invoiceSettingsLoaded = false;
+  invoiceSettingsLoaded = false;
   private draftSaveConfirmationTimeout?: ReturnType<typeof setTimeout>;
   private profilePrefillMessageTimeout?: ReturnType<typeof setTimeout>;
 
@@ -423,6 +425,14 @@ export class InvoicesComponent implements OnInit, OnDestroy {
   xmlPreview = '';
   loading = false;
   saving = false;
+  loadingSelectedDocument = false;
+  private selectedDocumentUnavailable = false;
+  private documentLoadGeneration = 0;
+  private destroyed = false;
+  private canStartMutation(): boolean {
+    return !this.saving && !this.loadingSelectedDocument && !this.destroyed &&
+      !(this.selectedDocumentUnavailable && this.pageMode === 'detail' && ['invoices','ddt'].includes(this.activeView));
+  }
   error = '';
   success = '';
   draftSaveConfirmation = '';
@@ -436,6 +446,17 @@ export class InvoicesComponent implements OnInit, OnDestroy {
     defaults: { TD04: 'NC', TD08: 'NC', TD05: 'ND', TD09: 'ND', TD24: 'FD', TD25: 'FD', PF: 'PF' },
   };
   savingSeries = false;
+  customerDocumentSettings: { mode: 'off' | 'sent' | 'all'; available: boolean } = { mode: 'sent', available: false };
+  savingCustomerDocuments = false;
+  saveCustomerDocumentSettings(): void {
+    if (!this.invoiceSettingsLoaded || !this.canManageInvoiceSettings || !this.customerDocumentSettings.available || this.savingCustomerDocuments) return;
+    this.savingCustomerDocuments = true;
+    this.error = ''; this.success = '';
+    this.http.post<{ mode: 'off' | 'sent' | 'all'; available: boolean }>(this.global.url + 'invoices/settings/customer-documents/save', { mode: this.customerDocumentSettings.mode }).subscribe({
+      next: config => { this.customerDocumentSettings = config; this.savingCustomerDocuments = false; this.success = 'Archiviazione PDF fatture salvata. I documenti esistenti verranno riallineati automaticamente.'; },
+      error: error => { this.savingCustomerDocuments = false; this.error = this.errorText(error); },
+    });
+  }
   seriesForType(type: string): string {
     return this.seriesCatalog.defaults[type] ?? ({ TD04: 'NC', TD08: 'NC', TD05: 'ND', TD09: 'ND', TD24: 'FD', TD25: 'FD', PF: 'PF' } as Record<string, string>)[type] ?? '';
   }
@@ -628,6 +649,8 @@ export class InvoicesComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.destroyed = true;
+    this.documentLoadGeneration++;
     this.querySubscription?.unsubscribe();
     if (this.draftSaveConfirmationTimeout) clearTimeout(this.draftSaveConfirmationTimeout);
     if (this.profilePrefillMessageTimeout) clearTimeout(this.profilePrefillMessageTimeout);
@@ -1314,10 +1337,13 @@ export class InvoicesComponent implements OnInit, OnDestroy {
     });
   }
 
+  private invoiceSettingsRequest = 0;
   loadInvoiceSettings(): void {
+    const request = ++this.invoiceSettingsRequest;
     this.invoiceSettingsLoaded = false;
     this.http.get<InvoiceSettings>(this.global.url + 'invoices/settings').subscribe({
       next: (res) => {
+        if (request !== this.invoiceSettingsRequest) return;
         this.paymentTerms = res?.paymentTerms || [];
         this.bankAccounts = res?.bankAccounts || [];
         this.serviceItems = res?.serviceItems || [];
@@ -1325,6 +1351,7 @@ export class InvoicesComponent implements OnInit, OnDestroy {
         this.operationalHealth = res?.operationalHealth || null;
         this.applyUnsentReminderSettings(res?.unsentSdiReminders);
         if (res?.seriesCatalog) this.seriesCatalog = res.seriesCatalog;
+        this.customerDocumentSettings = res?.customerDocuments || { mode: 'sent', available: false };
         if (!this.selected.id && this.pageMode === 'new' && !this.selected.series) this.selected.series = this.seriesForType(this.selected.type);
         this.invoiceSettingsLoaded = true;
         this.applyDefaultInvoiceSettings();
@@ -1332,6 +1359,7 @@ export class InvoicesComponent implements OnInit, OnDestroy {
         this.startPendingInvoiceFromCustomer();
       },
       error: () => {
+        if (request !== this.invoiceSettingsRequest) return;
         this.paymentTerms = [];
         this.bankAccounts = [];
         this.serviceItems = [];
@@ -1344,6 +1372,10 @@ export class InvoicesComponent implements OnInit, OnDestroy {
   }
 
   newInvoice(): void {
+    if (this.saving || this.destroyed) return;
+    this.documentLoadGeneration++;
+    this.loadingSelectedDocument = false;
+    this.selectedDocumentUnavailable = false;
     if (!this.canManage) return;
     this.clearDraftSaveConfirmation();
     this.clearProfilePrefillMessage();
@@ -1510,6 +1542,10 @@ export class InvoicesComponent implements OnInit, OnDestroy {
   }
 
   newDdt(): void {
+    if (this.saving || this.destroyed) return;
+    this.documentLoadGeneration++;
+    this.loadingSelectedDocument = false;
+    this.selectedDocumentUnavailable = false;
     if (!this.canManage) return;
     this.selectedDdt = this.emptyDdt();
     this.selectedDdtCustomerCode = '';
@@ -1594,6 +1630,10 @@ export class InvoicesComponent implements OnInit, OnDestroy {
   }
 
   selectInvoice(invoice: Invoice): void {
+    if (!invoice.id || this.saving || this.destroyed) return;
+    const generation = ++this.documentLoadGeneration;
+    this.loadingSelectedDocument = true;
+    this.selectedDocumentUnavailable = true;
     if (!invoice.id) return;
     this.clearDraftSaveConfirmation();
     this.error = '';
@@ -1611,6 +1651,13 @@ export class InvoicesComponent implements OnInit, OnDestroy {
 
     this.http.post<Invoice>(this.global.url + 'invoices/get', { id: invoice.id }).subscribe({
       next: (res) => {
+        if (this.destroyed || generation !== this.documentLoadGeneration) return;
+        this.loadingSelectedDocument = false;
+        if (!res || Number(res.id) !== Number(invoice.id)) {
+          this.error = 'Dettaglio fattura non disponibile. Seleziona nuovamente la fattura.';
+          return;
+        }
+        this.selectedDocumentUnavailable = false;
         // Non sostituire la fattura selezionata con una risposta vuota o incompleta:
         // altrimenti il pannello appare come una nuova bozza, pur avendo selezionato
         // correttamente la fattura nell'elenco.
@@ -1626,6 +1673,8 @@ export class InvoicesComponent implements OnInit, OnDestroy {
         this.showSelectedInvoiceEditor();
       },
       error: (err) => {
+        if (this.destroyed || generation !== this.documentLoadGeneration) return;
+        this.loadingSelectedDocument = false;
         this.error = err?.error?.error || 'Errore apertura fattura';
       },
     });
@@ -1668,18 +1717,28 @@ export class InvoicesComponent implements OnInit, OnDestroy {
   }
 
   selectDdt(ddt: DeliveryNote): void {
+    if (this.saving || this.destroyed) return;
     if (!ddt.id) return;
+    const generation = ++this.documentLoadGeneration;
+    this.loadingSelectedDocument = true;
+    this.selectedDocumentUnavailable = true;
     this.error = '';
     this.success = '';
     this.pageMode = 'detail';
     this.updatePageModeRoute('detail', ddt.id);
     this.http.post<DeliveryNote>(this.global.url + 'invoices/ddt/get', { id: ddt.id }).subscribe({
       next: (res) => {
+        if (this.destroyed || generation !== this.documentLoadGeneration) return;
+        this.loadingSelectedDocument = false;
+        if (!res || Number(res.id) !== Number(ddt.id)) { this.error = 'Dettaglio DDT non disponibile. Seleziona nuovamente il DDT.'; return; }
+        this.selectedDocumentUnavailable = false;
         this.selectedDdt = this.withDdtDefaults(res);
         this.selectedDdtCustomerCode = this.findSelectedDdtCustomerCode(this.selectedDdt);
         this.syncDdtCustomerQueryFromSelection();
       },
       error: (err) => {
+        if (this.destroyed || generation !== this.documentLoadGeneration) return;
+        this.loadingSelectedDocument = false;
         this.error = this.errorText(err);
       },
     });
@@ -2082,7 +2141,7 @@ export class InvoicesComponent implements OnInit, OnDestroy {
   }
 
   private async persistInvoice(endpoint: string): Promise<Invoice> {
-    const payload = { ...this.selected };
+    const payload = JSON.parse(JSON.stringify(this.selected));
     let saved: Invoice;
     try {
       saved = await firstValueFrom(this.http.post<Invoice>(this.global.url + 'invoices/' + endpoint, payload));
@@ -2129,11 +2188,13 @@ export class InvoicesComponent implements OnInit, OnDestroy {
   }
 
   save(): void {
+    if (!this.canStartMutation()) return;
     if (!this.canManage) return;
     this.prepareRecipientForSubmit();
     this.clearDraftSaveConfirmation();
     const wasNewInvoice = !this.selected.id;
     const scrollYBeforeSave = typeof window === 'undefined' ? 0 : window.scrollY;
+    if (!this.canStartMutation()) return;
     this.saving = true;
     this.error = '';
     this.success = '';
@@ -2182,8 +2243,10 @@ export class InvoicesComponent implements OnInit, OnDestroy {
   }
 
   saveAndValidate(): void {
+    if (!this.canStartMutation()) return;
     if (!this.canManage) return;
     this.prepareRecipientForSubmit();
+    if (!this.canStartMutation()) return;
     this.saving = true;
     this.error = '';
     this.success = '';
@@ -2216,7 +2279,9 @@ export class InvoicesComponent implements OnInit, OnDestroy {
   }
 
   saveDdt(): void {
+    if (!this.canStartMutation()) return;
     if (!this.canManage) return;
+    if (!this.canStartMutation()) return;
     this.saving = true;
     this.error = '';
     this.success = '';
@@ -2238,11 +2303,13 @@ export class InvoicesComponent implements OnInit, OnDestroy {
   }
 
   issueDdt(): void {
+    if (!this.canStartMutation()) return;
     if (!this.canManage) return;
     if (!this.selectedDdt.id) {
       this.error = 'Salva il DDT prima di emetterlo';
       return;
     }
+    if (!this.canStartMutation()) return;
     this.saving = true;
     this.error = '';
     this.success = '';
@@ -2261,12 +2328,14 @@ export class InvoicesComponent implements OnInit, OnDestroy {
   }
 
   createInvoiceFromDdt(overrides: Record<string, boolean> = {}): void {
+    if (!this.canStartMutation()) return;
     if (!this.canManage) return;
     const ids = this.selectedDdtIds.length ? this.selectedDdtIds : (this.selectedDdt.id ? [this.selectedDdt.id] : []);
     if (!ids.length) {
       this.error = 'Seleziona un DDT prima di creare la fattura differita';
       return;
     }
+    if (!this.canStartMutation()) return;
     this.saving = true;
     this.error = '';
     this.success = '';
@@ -2307,13 +2376,15 @@ export class InvoicesComponent implements OnInit, OnDestroy {
   }
 
   async generateInstallments(): Promise<void> {
+    if (!this.canStartMutation()) return;
     if (!this.canManage) return;
     if (!this.selected.id) {
       this.error = 'Salva la fattura prima di generare le rate';
       return;
     }
     if (this.selected.paymentTermId) {
-      this.saving = true;
+      if (!this.canStartMutation()) return;
+    this.saving = true;
       this.error = '';
       this.success = '';
       this.http.post<Invoice>(this.global.url + 'invoices/installments/generate', {
@@ -2350,6 +2421,7 @@ export class InvoicesComponent implements OnInit, OnDestroy {
       this.error = 'Intervallo rate non valido';
       return;
     }
+    if (!this.canStartMutation()) return;
     this.saving = true;
     this.error = '';
     this.success = '';
@@ -2375,11 +2447,13 @@ export class InvoicesComponent implements OnInit, OnDestroy {
   }
 
   saveInstallments(): void {
+    if (!this.canStartMutation()) return;
     if (!this.canManage) return;
     if (!this.selected.id) {
       this.error = 'Salva la fattura prima di modificare le rate';
       return;
     }
+    if (!this.canStartMutation()) return;
     this.saving = true;
     this.error = '';
     this.success = '';
@@ -2402,8 +2476,10 @@ export class InvoicesComponent implements OnInit, OnDestroy {
   }
 
   async deleteInstallments(): Promise<void> {
+    if (!this.canStartMutation()) return;
     if (!this.canManage) return;
     if (!this.selected.id || !await this.appDialog.confirm('Eliminare il piano rate?')) return;
+    if (!this.canStartMutation()) return;
     this.saving = true;
     this.error = '';
     this.success = '';
@@ -2423,8 +2499,10 @@ export class InvoicesComponent implements OnInit, OnDestroy {
   }
 
   async deleteDdt(): Promise<void> {
+    if (!this.canStartMutation()) return;
     if (!this.canDeleteDrafts) return;
     if (!this.selectedDdt.id || !await this.appDialog.confirm('Eliminare questa bozza DDT?')) return;
+    if (!this.canStartMutation()) return;
     this.saving = true;
     this.error = '';
     this.success = '';
@@ -2443,6 +2521,7 @@ export class InvoicesComponent implements OnInit, OnDestroy {
   }
 
   async cancelDdt(): Promise<void> {
+    if (!this.canStartMutation()) return;
     if (!this.canManage) return;
     if (!this.selectedDdt.id) return;
     const reason = await this.appDialog.prompt(
@@ -2452,6 +2531,7 @@ export class InvoicesComponent implements OnInit, OnDestroy {
       { inputLabel: 'Motivo', confirmLabel: 'Annulla DDT' },
     );
     if (!reason) return;
+    if (!this.canStartMutation()) return;
     this.saving = true;
     this.http.post<DeliveryNote>(this.global.url + 'invoices/ddt/cancel', {
       id: this.selectedDdt.id,
@@ -2471,11 +2551,13 @@ export class InvoicesComponent implements OnInit, OnDestroy {
   }
 
   saveSupplier(): void {
+    if (!this.canStartMutation()) return;
     if (!this.canManage) return;
     if (!this.selectedSupplier.name?.trim()) {
       this.error = 'Nome fornitore obbligatorio';
       return;
     }
+    if (!this.canStartMutation()) return;
     this.saving = true;
     this.error = '';
     this.success = '';
@@ -2496,8 +2578,10 @@ export class InvoicesComponent implements OnInit, OnDestroy {
   }
 
   async deleteSupplier(): Promise<void> {
+    if (!this.canStartMutation()) return;
     if (!this.canManage) return;
     if (!this.selectedSupplier.id || !await this.appDialog.confirm('Eliminare questo fornitore?')) return;
+    if (!this.canStartMutation()) return;
     this.saving = true;
     this.error = '';
     this.success = '';
@@ -2537,7 +2621,9 @@ export class InvoicesComponent implements OnInit, OnDestroy {
   }
 
   savePaymentTerm(): void {
+    if (!this.canStartMutation()) return;
     if (!this.canManageInvoiceSettings) return;
+    if (!this.canStartMutation()) return;
     this.saving = true;
     this.error = '';
     this.success = '';
@@ -2556,8 +2642,10 @@ export class InvoicesComponent implements OnInit, OnDestroy {
   }
 
   async deletePaymentTerm(): Promise<void> {
+    if (!this.canStartMutation()) return;
     if (!this.canManageInvoiceSettings) return;
     if (!this.selectedPaymentTerm.id || !await this.appDialog.confirm('Disattivare questo termine pagamento?')) return;
+    if (!this.canStartMutation()) return;
     this.saving = true;
     this.error = '';
     this.success = '';
@@ -2585,7 +2673,9 @@ export class InvoicesComponent implements OnInit, OnDestroy {
   }
 
   saveBankAccount(): void {
+    if (!this.canStartMutation()) return;
     if (!this.canManageInvoiceSettings) return;
+    if (!this.canStartMutation()) return;
     this.saving = true;
     this.error = '';
     this.success = '';
@@ -2604,8 +2694,10 @@ export class InvoicesComponent implements OnInit, OnDestroy {
   }
 
   async deleteBankAccount(): Promise<void> {
+    if (!this.canStartMutation()) return;
     if (!this.canManageInvoiceSettings) return;
     if (!this.selectedBankAccount.id || !await this.appDialog.confirm('Disattivare questa banca?')) return;
+    if (!this.canStartMutation()) return;
     this.saving = true;
     this.error = '';
     this.success = '';
@@ -2633,7 +2725,9 @@ export class InvoicesComponent implements OnInit, OnDestroy {
   }
 
   saveServiceItem(): void {
+    if (!this.canStartMutation()) return;
     if (!this.canManageInvoiceSettings) return;
+    if (!this.canStartMutation()) return;
     this.saving = true;
     this.error = '';
     this.success = '';
@@ -2652,8 +2746,10 @@ export class InvoicesComponent implements OnInit, OnDestroy {
   }
 
   async deleteServiceItem(): Promise<void> {
+    if (!this.canStartMutation()) return;
     if (!this.canManageInvoiceSettings) return;
     if (!this.selectedServiceItem.id || !await this.appDialog.confirm('Disattivare questo servizio?')) return;
+    if (!this.canStartMutation()) return;
     this.saving = true;
     this.error = '';
     this.success = '';
@@ -2699,7 +2795,9 @@ export class InvoicesComponent implements OnInit, OnDestroy {
   }
 
   saveCustomerInvoiceDefaults(): void {
+    if (!this.canStartMutation()) return;
     if (!this.canManageInvoiceSettings) return;
+    if (!this.canStartMutation()) return;
     this.saving = true;
     this.error = '';
     this.success = '';
@@ -2749,12 +2847,14 @@ export class InvoicesComponent implements OnInit, OnDestroy {
   }
 
   saveValidateSend(): void {
+    if (!this.canStartMutation()) return;
     if (!this.canTransmitInvoice()) return;
     this.prepareRecipientForSubmit();
     if (this.isProforma(this.selected)) {
       this.error = 'La proforma va convertita in fattura prima dell’invio SdI';
       return;
     }
+    if (!this.canStartMutation()) return;
     this.saving = true;
     this.error = '';
     this.success = '';
@@ -2841,12 +2941,14 @@ export class InvoicesComponent implements OnInit, OnDestroy {
   }
 
   async createCreditNote(): Promise<void> {
+    if (!this.canStartMutation()) return;
     if (!this.canCreateCreditNote()) {
       this.error = 'Puoi creare una nota di credito solo da una fattura di vendita già inviata, consegnata o pagata';
       return;
     }
     const reason = await this.appDialog.prompt('Indica il motivo della nota di credito.', `Nota credito fattura ${invoiceNumber(this.selected)}`, 'Crea nota di credito', { inputLabel: 'Motivo' });
     if (reason === null) return;
+    if (!this.canStartMutation()) return;
     this.saving = true;
     this.error = '';
     this.success = '';
@@ -2869,6 +2971,7 @@ export class InvoicesComponent implements OnInit, OnDestroy {
   }
 
   async createDebitNote(): Promise<void> {
+    if (!this.canStartMutation()) return;
     if (!this.canManage) return;
     if (!this.selected.id) {
       this.error = 'Seleziona una fattura prima di creare la nota debito';
@@ -2876,6 +2979,7 @@ export class InvoicesComponent implements OnInit, OnDestroy {
     }
     const reason = await this.appDialog.prompt('Indica il motivo della nota di debito.', `Nota debito fattura ${invoiceNumber(this.selected)}`, 'Crea nota di debito', { inputLabel: 'Motivo' });
     if (reason === null) return;
+    if (!this.canStartMutation()) return;
     this.saving = true;
     this.error = '';
     this.success = '';
@@ -2896,11 +3000,13 @@ export class InvoicesComponent implements OnInit, OnDestroy {
   }
 
   convertProforma(): void {
+    if (!this.canStartMutation()) return;
     if (!this.canManage) return;
     if (!this.selected.id || !this.isProforma(this.selected)) {
       this.error = 'Seleziona una proforma da convertire';
       return;
     }
+    if (!this.canStartMutation()) return;
     this.saving = true;
     this.error = '';
     this.success = '';
@@ -2931,10 +3037,12 @@ export class InvoicesComponent implements OnInit, OnDestroy {
   }
 
   downloadPdf(): void {
+    if (!this.canStartMutation()) return;
     if (!this.selected.id) {
       this.error = 'Salva la fattura prima di scaricare il PDF';
       return;
     }
+    if (!this.canStartMutation()) return;
     this.saving = true;
     this.error = '';
     this.http.post(this.global.url + 'invoices/pdf', { id: this.selected.id }, { responseType: 'blob' }).subscribe({
@@ -2950,10 +3058,12 @@ export class InvoicesComponent implements OnInit, OnDestroy {
   }
 
   downloadDdtPdf(): void {
+    if (!this.canStartMutation()) return;
     if (!this.selectedDdt.id) {
       this.error = 'Salva il DDT prima di scaricare il PDF';
       return;
     }
+    if (!this.canStartMutation()) return;
     this.saving = true;
     this.error = '';
     this.http.post(this.global.url + 'invoices/ddt/pdf', { id: this.selectedDdt.id }, { responseType: 'blob' }).subscribe({
@@ -2969,6 +3079,7 @@ export class InvoicesComponent implements OnInit, OnDestroy {
   }
 
   emailInvoice(): void {
+    if (!this.canStartMutation()) return;
     if (!this.canManage) return;
     if (!this.selected.id) {
       this.error = 'Salva il documento prima di inviarlo via email';
@@ -2979,6 +3090,7 @@ export class InvoicesComponent implements OnInit, OnDestroy {
       this.error = 'Inserisci un indirizzo email nella sezione Principali';
       return;
     }
+    if (!this.canStartMutation()) return;
     this.saving = true;
     this.error = '';
     this.success = '';
@@ -2996,6 +3108,7 @@ export class InvoicesComponent implements OnInit, OnDestroy {
   }
 
   async emailDdt(): Promise<void> {
+    if (!this.canStartMutation()) return;
     if (!this.canManage) return;
     if (!this.selectedDdt.id) {
       this.error = 'Salva il DDT prima di inviarlo via email';
@@ -3003,6 +3116,7 @@ export class InvoicesComponent implements OnInit, OnDestroy {
     }
     const email = await this.appDialog.prompt('Inserisci l’indirizzo a cui inviare il DDT.', '', 'Invia DDT via email', { inputLabel: 'Email destinatario', inputType: 'email', confirmLabel: 'Invia' });
     if (!email) return;
+    if (!this.canStartMutation()) return;
     this.saving = true;
     this.error = '';
     this.success = '';
@@ -3019,6 +3133,7 @@ export class InvoicesComponent implements OnInit, OnDestroy {
   }
 
   importPassive(): void {
+    if (!this.canStartMutation()) return;
     if (!this.canManage) return;
     const input = document.createElement('input');
     input.type = 'file';
@@ -3028,7 +3143,8 @@ export class InvoicesComponent implements OnInit, OnDestroy {
       if (!file) return;
       const reader = new FileReader();
       reader.onload = () => {
-        this.saving = true;
+        if (!this.canStartMutation()) return;
+    this.saving = true;
         this.error = '';
         this.success = '';
         this.http.post<any>(this.global.url + 'invoices/import-passive-xml', {
@@ -3060,6 +3176,7 @@ export class InvoicesComponent implements OnInit, OnDestroy {
   }
 
   importSalesHistory(): void {
+    if (!this.canStartMutation()) return;
     if (!this.canManage) return;
     const input = document.createElement('input');
     input.type = 'file';
@@ -3068,7 +3185,8 @@ export class InvoicesComponent implements OnInit, OnDestroy {
     input.onchange = async () => {
       const files = Array.from(input.files || []);
       if (!files.length) return;
-      this.saving = true;
+      if (!this.canStartMutation()) return;
+    this.saving = true;
       this.error = '';
       this.success = '';
       try {
@@ -3135,6 +3253,7 @@ export class InvoicesComponent implements OnInit, OnDestroy {
   }
 
   async markPaid(): Promise<void> {
+    if (!this.canStartMutation()) return;
     if (!this.canManage) return;
     if (!this.selected.id) {
       this.error = 'Salva la fattura prima di segnarla come saldata';
@@ -3149,6 +3268,7 @@ export class InvoicesComponent implements OnInit, OnDestroy {
       this.error = 'Data pagamento non valida. Usa il formato AAAA-MM-GG';
       return;
     }
+    if (!this.canStartMutation()) return;
     this.saving = true;
     this.error = '';
     this.success = '';
@@ -3174,6 +3294,7 @@ export class InvoicesComponent implements OnInit, OnDestroy {
   }
 
   async registerPayment(): Promise<void> {
+    if (!this.canStartMutation()) return;
     if (!this.canManage) return;
     if (!this.selected.id) {
       this.error = 'Salva la fattura prima di registrare un pagamento';
@@ -3193,6 +3314,7 @@ export class InvoicesComponent implements OnInit, OnDestroy {
       this.error = 'Data pagamento non valida. Usa il formato AAAA-MM-GG';
       return;
     }
+    if (!this.canStartMutation()) return;
     this.saving = true;
     this.error = '';
     this.success = '';
@@ -3218,8 +3340,10 @@ export class InvoicesComponent implements OnInit, OnDestroy {
   }
 
   async deletePayment(payment: InvoicePayment): Promise<void> {
+    if (!this.canStartMutation()) return;
     if (!this.canManage) return;
     if (!payment.id || !await this.appDialog.confirm('Eliminare questo pagamento?')) return;
+    if (!this.canStartMutation()) return;
     this.saving = true;
     this.error = '';
     this.success = '';
@@ -3247,7 +3371,10 @@ export class InvoicesComponent implements OnInit, OnDestroy {
     });
   }
 
+  eventsError = '';
   loadEvents(): void {
+    this.eventsError = '';
+    const id=this.selected.id, generation=this.documentLoadGeneration;
     if (!this.selected.id) {
       this.events = [];
       return;
@@ -3256,21 +3383,30 @@ export class InvoicesComponent implements OnInit, OnDestroy {
       .post<InvoiceEvent[]>(this.global.url + 'invoices/events', { invoiceId: this.selected.id })
       .subscribe({
         next: (res) => {
+          if (this.destroyed || id !== this.selected.id || generation !== this.documentLoadGeneration) return;
           this.events = res || [];
+        },
+        error: () => {
+          if (this.destroyed || id !== this.selected.id || generation !== this.documentLoadGeneration) return;
+          this.events = [];
+          this.eventsError = 'Impossibile caricare lo storico della fattura. Riapri la scheda per riprovare.';
         },
       });
   }
 
   loadStatusReport(): void {
+    const id=this.selected.id, generation=this.documentLoadGeneration;
     if (!this.selected.id) {
       this.statusReport = null;
       return;
     }
     this.http.post<InvoiceStatusReport>(this.global.url + 'invoices/status-report', { id: this.selected.id }).subscribe({
       next: (res) => {
+          if (this.destroyed || id !== this.selected.id || generation !== this.documentLoadGeneration) return;
         this.statusReport = res || null;
       },
       error: () => {
+        if (this.destroyed || id !== this.selected.id || generation !== this.documentLoadGeneration) return;
         this.statusReport = null;
       },
     });
@@ -3309,7 +3445,7 @@ export class InvoicesComponent implements OnInit, OnDestroy {
   }
 
   canEdit(): boolean {
-    return this.canManage && (!this.selected.id || ['draft', 'rejected'].includes(this.selected.status));
+    return !this.loadingSelectedDocument && !this.selectedDocumentUnavailable && this.canManage && (!this.selected.id || ['draft', 'rejected'].includes(this.selected.status));
   }
 
   isProforma(invoice: Partial<Invoice>): boolean {
@@ -3433,10 +3569,12 @@ export class InvoicesComponent implements OnInit, OnDestroy {
   }
 
   private runInvoiceAction(endpoint: string, message: string, after?: (res: any) => void): void {
+    if (!this.canStartMutation()) return;
     if (!this.selected.id) {
       this.error = 'Salva la fattura prima di proseguire';
       return;
     }
+    if (!this.canStartMutation()) return;
     this.saving = true;
     this.error = '';
     this.success = '';

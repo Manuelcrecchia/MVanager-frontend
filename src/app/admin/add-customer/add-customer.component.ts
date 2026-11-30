@@ -20,6 +20,9 @@ import {
   styleUrl: './add-customer.component.css',
 })
 export class AddCustomerComponent {
+  saving = false;
+  private destroyed = false;
+  ngOnDestroy(): void { this.destroyed = true; }
   workRegisterConfig:any=undefined;
   canConfigureVehicleRequirements = false;
   canConfigureEquipmentRequirements = false;
@@ -87,6 +90,7 @@ export class AddCustomerComponent {
     this.globalService
       .loadTenantConfig(false, { showError: false })
       .then(() => {
+        if (this.destroyed) return;
         const target = this.customerModelService as unknown as Record<string, any>;
         if (!String(target['tipoCliente'] || '').trim()) {
           target['tipoCliente'] = this.globalService.getDefaultQuoteType('');
@@ -427,6 +431,7 @@ export class AddCustomerComponent {
   }
 
   addCustomer(): void {
+    if (this.saving) return;
     const source = this.customerModelService as unknown as Record<string, any>;
     this.validationErrors = {};
     if (!this.validateAccessHours()) return;
@@ -477,6 +482,7 @@ export class AddCustomerComponent {
       this.globalService.getRecordValueByRole('customer', source, 'customerEmail') || '',
     );
 
+    this.saving = true;
     this.http
       .post<{
         message: string;
@@ -492,6 +498,8 @@ export class AddCustomerComponent {
           if (res.credentialsError) this.popup.show('Cliente creato. ' + res.credentialsError, 'Credenziali area clienti', 'warning');
           const numeroCliente = res?.numeroCliente;
           const finalizeCustomerCreation = () => {
+            this.saving = false;
+            if (this.destroyed) return;
             if (res?.signedQuoteArchiveError) {
               this.popup.showError(
                 `Cliente creato, ma non siamo riusciti ad archiviare il preventivo firmato: ${res.signedQuoteArchiveError}`,
@@ -590,7 +598,7 @@ export class AddCustomerComponent {
               });
           };
 
-          this.customerModelService.reset();
+          if (!this.destroyed) this.customerModelService.reset();
 
           if (numeroPreventivo && numeroCliente && this.globalService.hasPermission('CUSTOMERS_NOTES_MANAGE') && this.globalService.hasPermission('QUOTES_NOTES_VIEW')) {
             this.http
@@ -615,6 +623,8 @@ export class AddCustomerComponent {
           }
         },
         error: (err) => {
+          this.saving = false;
+          if (this.destroyed) return;
           this.popup.showError(this.parseServerError(err));
         },
       });

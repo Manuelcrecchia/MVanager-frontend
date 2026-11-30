@@ -9,7 +9,10 @@
       <button type="button" class="btn btn-outline-primary align-self-start" (click)="regeneratePortalPassword()" [disabled]="sendingCredentials">{{ sendingCredentials ? 'Invio in corso…' : 'Rigenera e invia password' }}</button>
       <p *ngIf="credentialsMessage" role="status" class="mt-2 mb-0">{{ credentialsMessage }}</p>
     </section>
-  <form #form="ngForm">
+  <p *ngIf="loadingCustomer" role="status">Caricamento dati cliente…</p>
+  <div *ngIf="customerLoadError" class="alert alert-warning" role="alert">{{customerLoadError}} <button type="button" class="btn btn-outline-primary" [disabled]="loadingCustomer" (click)="retryCustomerLoad()">Riprova caricamento</button></div>
+  <p *ngIf="customerSaveError" class="alert alert-warning" role="alert">{{customerSaveError}}</p>
+  <form *ngIf="customerReady" #form="ngForm">
     <app-billing-address-link scope="customer" [record]="$any(customerModelService)" (selectionChange)="onBillingAddressChoice()"></app-billing-address-link>
 
     <div class="row g-3 mb-3">
@@ -348,8 +351,8 @@
 
     <app-customer-work-register-settings *ngIf="globalService.hasTenantFeature('workRegister') && globalService.hasPermission('WORK_REGISTER_MANAGE')" [customer]="customerModelService"  [customerId]="customerModelService.numeroCliente" (configurationChange)="workRegisterConfig=$event" />
     <div class="col-12 text-center mt-4">
-      <button mat-raised-button color="primary" type="button" (click)="editCustomer()">
-        Salva
+      <button mat-raised-button color="primary" type="button" (click)="editCustomer()" [disabled]="saving">
+        {{ saving ? 'Salvataggio in corso…' : 'Salva' }}
       </button>
     </div>
 

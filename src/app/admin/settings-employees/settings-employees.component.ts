@@ -93,6 +93,7 @@ export class SettingsEmployeesComponent implements OnInit, OnChanges {
   editingIndex: number | null = null;
   employeeEdit: any = {};
   resettingPassword = false;
+  savingEmployeeEdit = false;
   private employeeEditOriginal: any = {};
   private readonly baseEmployeeFieldKeys = new Set([
     'nome',
@@ -507,6 +508,7 @@ export class SettingsEmployeesComponent implements OnInit, OnChanges {
   }
 
   startEdit(i: number) {
+    if (this.savingEmployeeEdit) return;
     this.editingIndex = i;
     this.employeeEditOriginal = { ...this.employeess[i] };
     this.employeeEdit = { ...this.employeess[i] };
@@ -527,6 +529,7 @@ export class SettingsEmployeesComponent implements OnInit, OnChanges {
   }
 
   cancelEdit() {
+    if (this.savingEmployeeEdit) return;
     this.editingIndex = null;
     this.employeeEdit = {};
     this.employeeEditOriginal = {};
@@ -550,7 +553,7 @@ export class SettingsEmployeesComponent implements OnInit, OnChanges {
   }
 
   saveEdit() {
-    if (this.editingIndex === null) return;
+    if (this.editingIndex === null || this.savingEmployeeEdit) return;
 
     const body: Record<string, any> = {
       id: this.employeeEdit.id,
@@ -568,6 +571,7 @@ export class SettingsEmployeesComponent implements OnInit, OnChanges {
     };
     this.appendEmployeeExtraPayload(body, this.employeeEdit);
 
+    this.savingEmployeeEdit = true;
     this.http
       .post(this.globalService.url + 'employees/edit', body, {
         headers: this.globalService.headers,
@@ -575,6 +579,7 @@ export class SettingsEmployeesComponent implements OnInit, OnChanges {
       })
       .subscribe({
         next: () => {
+          this.savingEmployeeEdit = false;
           this.cancelEdit();
           if (this.embedded && this.focusAction === 'edit') {
             void this.router.navigate(['/homeAdmin/gestioneemployees']);
@@ -583,8 +588,9 @@ export class SettingsEmployeesComponent implements OnInit, OnChanges {
           this.fetchEmployees();
         },
         error: (err) => {
+          this.savingEmployeeEdit = false;
           console.error('Errore modifica dipendente:', err);
-          alert('Errore durante la modifica dipendente');
+          this.appDialog.showHttpError(err, 'Errore durante la modifica dipendente');
         },
       });
   }
@@ -628,6 +634,7 @@ export class SettingsEmployeesComponent implements OnInit, OnChanges {
   }
 
   addEmployees(forceCandidateDuplicate = false) {
+    if (this.isLoading) return;
     const body: Record<string, any> = {
       nome: this.employeesAdd.nome,
       cognome: this.employeesAdd.cognome,

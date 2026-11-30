@@ -335,8 +335,8 @@
 
     <app-customer-work-register-settings *ngIf="globalService.hasTenantFeature('workRegister') && globalService.hasPermission('WORK_REGISTER_MANAGE')" [customer]="customerModelService"  (configurationChange)="workRegisterConfig=$event" />
     <div class="col-12 text-center mt-4">
-      <button mat-raised-button color="primary" type="button" (click)="addCustomer()">
-        Salva
+      <button mat-raised-button color="primary" type="button" (click)="addCustomer()" [disabled]="saving">
+        {{ saving ? 'Salvataggio in corso…' : 'Salva' }}
       </button>
     </div>
 

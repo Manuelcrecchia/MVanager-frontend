@@ -59,6 +59,122 @@ describe('Durable offline saves', () => {
     await sending;
     expect(service.operations.value.length).toBe(0);
   });
+  for (const anotherTab of [false, true]) for (const webLocks of [true, false]) {
+    it(`does not cancel a customer save still travelling to the server (${anotherTab ? 'another tab' : 'same tab'}, Web Locks ${webLocks})`, async () => {
+      if (!webLocks) spyOnProperty(navigator, 'locks', 'get').and.returnValue(undefined as any);
+      const response = new Subject<HttpResponse<any>>(), calls: HttpRequest<any>[] = [];
+      const receiptBackend = { handle: (req: HttpRequest<any>) => {
+        calls.push(req);
+        if (req.url.endsWith('/capabilities')) return of(new HttpResponse({ body: { protocol: 1, receiptLookup: true, cancelPending: true } }));
+        const id = req.url.split('/').filter(Boolean).slice(req.url.endsWith('/cancel') ? -2 : -1)[0];
+        return of(new HttpResponse({ body: { operationId: id, state: req.url.endsWith('/cancel') ? 'cancelled' : 'missing' } }));
+      } } as HttpBackend;
+      service = new OfflineService({ get: () => () => session } as any, receiptBackend);
+      let started!: () => void;
+      const inFlight = new Promise<void>(resolve => started = resolve);
+      const saving = firstValueFrom(service.intercept(request('customers/edit', { numeroCliente: '1', nomeCliente: 'Modifica lenta' }), () => { started(); return response; }));
+      await inFlight;
+      const row = (await service.store.all<any>('queue'))[0];
+      expect(row.attempted).toBeTrue();
+      const synchronizer = anotherTab ? new OfflineService({ get: () => () => session } as any, receiptBackend) : service;
+      try {
+        await synchronizer.sync(undefined, true);
+        expect(calls.filter(req => req.url.endsWith('/cancel')).length).toBe(0);
+        expect((await service.store.getOperation(row.id))?.state).toBe('waiting');
+        if (navigator.locks) {
+          await service.store.put('queue', { ...(await service.store.getOperation(row.id)), leaseUntil: Date.now() - 1 });
+          await synchronizer.sync(undefined, true);
+          expect(calls.filter(req => req.url.endsWith('/cancel')).length).toBe(0);
+        }
+      } finally {
+        response.next(new HttpResponse({ body: { success: true }, headers: new HttpHeaders({ 'X-MV-Operation-Id': row.id }) })); response.complete();
+        await saving;
+      }
+      expect(service.operations.value).toEqual([]);
+    });
+  }
+  it('retains an unclaimed live customer submission even after the foreground grace period', async () => {
+    if (!navigator.locks) { pending('Web Locks unavailable'); return; }
+    const enqueue = service.store.enqueue.bind(service.store);
+    let queued!: () => void, resume!: () => void;
+    const published = new Promise<void>(resolve => queued = resolve), gate = new Promise<void>(resolve => resume = resolve);
+    spyOn(service.store, 'enqueue').and.callFake(async (candidate: any) => {
+      const row: any = await enqueue(candidate);
+      row.foregroundUntil = Date.now() - 1;
+      await service.store.put('queue', row);
+      queued(); await gate; return row;
+    });
+    const saving = send(request('customers/edit', { numeroCliente: '1', nomeCliente: 'Archivio locale lento' }));
+    await published;
+    const other = newService();
+    try {
+      await other.sync(undefined, true);
+      expect(requests.length).toBe(0);
+      expect(other.operations.value[0].state).toBe('waiting');
+    } finally { resume(); await saving; }
+    expect(service.operations.value).toEqual([]);
+  });
+  it('does not cancel a retry that starts while an older receipt lookup is waiting', async () => {
+    const req = request('customers/edit', { numeroCliente: '1', nomeCliente: 'Nuovo nome' });
+    online.and.returnValue(false); await send(req).catch(() => {}); online.and.returnValue(true);
+    const row = service.operations.value[0], lookup = new Subject<HttpResponse<any>>(), response = new Subject<HttpResponse<any>>();
+    let lookedUp!: () => void, sent!: () => void;
+    const lookupStarted = new Promise<void>(resolve => lookedUp = resolve), sendStarted = new Promise<void>(resolve => sent = resolve);
+    const calls: HttpRequest<any>[] = [];
+    const other = new OfflineService({ get: () => () => session } as any, { handle: (request: HttpRequest<any>) => {
+      calls.push(request);
+      if (request.url.endsWith('/capabilities')) return of(new HttpResponse({ body: { protocol: 1, receiptLookup: true, cancelPending: true } }));
+      if (request.url.endsWith('/cancel')) return of(new HttpResponse({ body: { operationId: row.id, state: 'cancelled' } }));
+      lookedUp(); return lookup;
+    } } as HttpBackend);
+    const synchronizing = other.sync(undefined, true);
+    await lookupStarted;
+    const saving = firstValueFrom(service.intercept(req, () => { sent(); return response; }));
+    await sendStarted;
+    try {
+      lookup.next(new HttpResponse({ body: { operationId: row.id, state: 'missing' } })); lookup.complete();
+      await synchronizing;
+      expect(calls.filter(request => request.url.endsWith('/cancel')).length).toBe(0);
+    } finally {
+      response.next(new HttpResponse({ body: { success: true } })); response.complete(); await saving;
+    }
+    expect(service.operations.value).toEqual([]);
+  });
+  for (const code of ['OFFLINE_REQUIRES_CONNECTION', 'OFFLINE_KEY_CONFLICT']) {
+    it(`handles an explicit retry of the same manual payload after ${code} without replaying automatically`, async () => {
+      const req = request('admin/resource-categories/vehicle/customer/1', {requirements:[]});
+      online.and.returnValue(false); await send(req).catch(() => {});
+      await send(request('documents/upload', {name:'Unrelated pending document'})).catch(() => {});
+      const row = service.operations.value.find(item => item.path === '/admin/resource-categories/vehicle/customer/1')!;
+      await service.store.put('queue', {...row,state:'rejected',response:{status:409,body:{code,error:'Reopen form'},headers:{}}});
+      online.and.returnValue(true); await service.sync();
+      expect(requests.filter(req => req.method === 'POST').length).toBe(0);
+      const result:any = await send(req).catch(error => error);
+      const writes = requests.filter(req => req.method === 'POST');
+      if (code === 'OFFLINE_REQUIRES_CONNECTION') {
+        expect(result.status).toBe(201); expect(writes.length).toBe(1);
+        expect(writes[0]?.headers.get('X-MV-Operation-Id')).not.toBe(row.id);
+        expect(['archived', undefined]).toContain((await service.store.getOperation(row.id))?.state);
+      } else {
+        expect(result.status).toBe(409); expect(writes.length).toBe(0);
+        expect((await service.store.getOperation(row.id))?.state).toBe('rejected');
+      }
+    });
+  }
+  it('reconciles a failed request after its lease was released even while the original tab stays open', async () => {
+    online.and.returnValue(false); await send(request('equipment/edit', {id:1})).catch(() => {});
+    const row=service.operations.value[0], calls:HttpRequest<any>[]=[];
+    service=new OfflineService({get:()=>()=>session} as any,{handle:(req:HttpRequest<any>)=>{
+      calls.push(req);
+      if(req.url.endsWith('/capabilities'))return of(new HttpResponse({body:{protocol:1,receiptLookup:true,cancelPending:true}}));
+      return of(new HttpResponse({body:{operationId:row.id,state:req.url.endsWith('/cancel')?'cancelled':'missing'}}));
+    }} as HttpBackend);
+    await (service as any).ensureRuntimeLease();
+    await service.store.put('queue',{...row,state:'blocked',foreground:false,attempted:true,leaseUntil:0,leaseOwner:(service as any).draftWriter});
+    online.and.returnValue(true); await service.sync(undefined,true);
+    expect(calls.filter(req=>req.url.endsWith('/cancel')).length).toBe(1);
+    expect((await service.store.getOperation(row.id))?.state).toBe('rejected');
+  });
   it('retains the captured shift version when loading cached data without a connection', async () => {
     const req = new HttpRequest('GET', session.baseUrl + 'shifts/byDate/2026-10-07');
     const version = '"' + 'a'.repeat(64) + '"';
@@ -69,7 +185,7 @@ describe('Durable offline saves', () => {
   it('recovers an online journal abandoned before its sender could claim it', async () => {
     online.and.returnValue(false); await send().catch(() => {});
     const row = service.operations.value[0];
-    await service.store.put('queue', { ...row, foreground: true, foregroundUntil: Date.now() - 1 });
+    await service.store.put('queue', { ...row, draftWriter: 'closed-' + row.id, foreground: true, foregroundUntil: Date.now() - 1 });
     online.and.returnValue(true); await service.sync(undefined, true);
     expect(service.operations.value[0].state).toBe('done');
     expect(requests.filter(req => req.url.endsWith('/quotes/add')).length).toBe(1);
@@ -501,6 +617,17 @@ describe('Durable offline saves', () => {
   });
   for (const path of ['admin/attendanceEdit/saveEditableCell', 'admin/attendanceEdit/saveEditableNote', 'admin/attendance/saveMonthlyCustomerCell']) {
     const cell = (id = 1, day = 2, hours = 4) => ({ employeeId: id, numeroCliente: String(id), giorno: day, mese: '11', anno: 2026, ore: hours, nota: String(hours), voci: [{ categoria: 'O', ore: hours }] });
+    it(`confirms two rapid edits of one cell in order without a false pending error: ${path}`, async () => {
+      const response=new Subject<any>();let started=false;
+      const first=firstValueFrom(service.intercept(request(path,cell()),()=>{started=true;return response;}));
+      while(!started)await new Promise(resolve=>setTimeout(resolve,1));
+      const second=send(request(path,cell(1,2,8)));
+      while(service.operations.value.filter(row=>row.state==='waiting').length<2)await new Promise(resolve=>setTimeout(resolve,1));
+      expect(requests.filter(req=>req.url.endsWith(path)).length).toBe(0);
+      response.next(new HttpResponse({body:{ok:true}}));response.complete();await first;
+      expect((await second as HttpResponse<any>).status).toBe(201);
+      expect(requests.filter(req=>req.url.endsWith(path)).length).toBe(1);
+    });
     it(`saves independent records while another attendance request is in flight: ${path}`, async () => {
       const response = new Subject<any>();
       let started = false;
@@ -1258,8 +1385,37 @@ describe('Durable offline saves', () => {
     expect((await service.store.all('cache')).filter(entry => entry.operation).length).toBe(101);
     expect((await service.store.getOperation(row.id))?.response?.body.version).toBe('draft-version');
   });
+  it('does not journal invoice event queries behind an unresolved invoice save', async () => {
+    online.and.returnValue(false); await send(request('invoices/edit', {id:1,note:'Pending write'})).catch(()=>{});
+    const before=(await service.store.all('queue')).length;
+    online.and.returnValue(true);
+    await send(request('invoices/events',{invoiceId:1}));await send(request('invoices/events',{invoiceId:1}));
+    expect((await service.store.all('queue')).length).toBe(before);
+    expect(requests.filter(req=>req.url.endsWith('/invoices/events')).length).toBe(2);
+    expect(requests.filter(req=>req.url.endsWith('/invoices/events')).every(req=>!req.headers.has('X-MV-Operation-Id'))).toBeTrue();
+  });
+  it('retires legacy invoice event queries without retiring a genuine pending invoice write', async()=>{
+    online.and.returnValue(false); await send(request('invoices/edit',{id:1,note:'Real change'})).catch(()=>{});
+    const write=service.operations.value[0];
+    await service.store.put('queue',{...write,id:'legacy-events',path:'/invoices/events',url:session.baseUrl+'invoices/events',body:{type:'json',value:{invoiceId:1}},dedup:'legacy-events',leaseUntil:0,foreground:false,draftWriter:undefined});
+    await service.refresh();
+    expect(service.operations.value.some(row=>row.id===write.id)).toBeTrue();
+    expect(service.operations.value.some(row=>row.id==='legacy-events'&&row.state!=='archived')).toBeFalse();
+    expect((await service.store.all<any>('queue')).some(row=>row.id==='legacy-events')).toBeFalse();
+    expect(requests.length).toBe(0);
+  });
+  it('does not retire another account query or a legacy query still leased by a sender', async()=>{
+    online.and.returnValue(false); await send(request('invoices/edit',{id:1})).catch(()=>{});
+    const write=service.operations.value[0];
+    const base={...write,path:'/invoices/events',url:session.baseUrl+'invoices/events',body:{type:'json',value:{invoiceId:1}},foreground:false,draftWriter:undefined};
+    await service.store.put('queue',{...base,id:'other-account-events',owner:'other',dedup:'other-account-events',leaseUntil:0});
+    await service.store.put('queue',{...base,id:'live-events',dedup:'live-events',leaseUntil:Date.now()+60000});
+    await service.refresh();
+    expect((await service.store.all<any>('queue')).map(row=>row.id)).toContain('other-account-events');
+    expect((await service.store.all<any>('queue')).map(row=>row.id)).toContain('live-events');
+  });
   it('excludes POST reads, passwords, OTPs and the existing warehouse outbox', () => {
-    for (const path of ['/quotes/getQuote', '/login/mv', '/mv/finelavoro/signature/requestOtp', '/mv/customer-warehouse/photos', '/employee/restorePassword']) expect(isProtectedWrite('POST', path)).withContext(path).toBeFalse();
+    for (const path of ['/invoices/events', '/quotes/getQuote', '/login/mv', '/mv/finelavoro/signature/requestOtp', '/mv/customer-warehouse/photos', '/employee/restorePassword']) expect(isProtectedWrite('POST', path)).withContext(path).toBeFalse();
     expect(isOfflineRead('POST', '/quotes/getQuote')).toBeTrue(); expect(isProtectedWrite('POST', '/quotes/notes/add')).toBeTrue();
     expect(isProtectedWrite('POST', '/admin/settings/getAll')).toBeFalse();
     expect(isProtectedWrite('POST', '/admin/attendance/saveEditableNote')).toBeTrue();

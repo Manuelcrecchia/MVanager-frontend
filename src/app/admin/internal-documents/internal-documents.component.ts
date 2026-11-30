@@ -1,11 +1,11 @@
 import { DocumentExplorerEntry, DocumentExplorerAction, DocumentFolder, documentFolderEntry } from '../../shared/document-explorer/document-explorer.component';
 import { oversizedDocumentMessage, documentUploadError } from '../../shared/document-upload-limits';
 import { downloadFile } from '../../shared/file-download';
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, OnDestroy } from '@angular/core';
 import { PopupServiceService } from '../../componenti/popup/popup-service.service';
 import { Router } from '@angular/router';
 import { HttpClient } from '@angular/common/http';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, finalize } from 'rxjs';
 import { GlobalService } from '../../service/global.service';
 
 @Component({
@@ -13,7 +13,7 @@ import { GlobalService } from '../../service/global.service';
   templateUrl: './internal-documents.component.html',
   styleUrls: ['./internal-documents.component.css'],
 })
-export class InternalDocumentsComponent implements OnInit {
+export class InternalDocumentsComponent implements OnInit, OnDestroy {
 
   readonly realtimeResources = ["internal_documents"];
   refreshRealtimeData(): void | boolean | Promise<void | boolean> {
@@ -28,6 +28,13 @@ export class InternalDocumentsComponent implements OnInit {
   documentSearch: string = '';
   isFileDragActive = false;
   isUploading = false;
+  private documentMutation = false;
+  private destroyed = false;
+  private folderRequest = 0;
+  private fileRequest = 0;
+  private previewRequest = 0;
+  get documentBusy(): boolean { return this.isUploading || this.documentMutation; }
+  ngOnDestroy(): void { this.destroyed = true; this.folderRequest++; this.fileRequest++; this.previewRequest++; this.clearImageUrl(); }
 
   currentFilename: string = '';
   fileType: 'pdf' | 'image' | 'signed' | 'other' = 'other';
@@ -65,7 +72,7 @@ export class InternalDocumentsComponent implements OnInit {
   }
 
   navigateExplorer(path: string): void {
-    if (this.isUploading) return;
+    if (this.documentBusy || this.destroyed) return;
     this.selectedFolder = path;
     this.documentSearch = '';
     this.folders = [];
@@ -84,7 +91,7 @@ export class InternalDocumentsComponent implements OnInit {
 
   onExplorerAction(event: DocumentExplorerAction): void {
     const { type, entry } = event;
-    if (this.isUploading) return;
+    if (this.documentBusy || this.destroyed) return;
     if (entry.kind === 'folder') {
       if (type === 'open') this.navigateExplorer([this.selectedFolder, entry.data].filter(Boolean).join('/'));
       if (type === 'delete') void this.deleteFolder(entry.data);
@@ -147,6 +154,7 @@ export class InternalDocumentsComponent implements OnInit {
   }
 
   private refreshDirectory(): void {
+    this.previewRequest++;
     this.loadFolders();
     this.loadFiles();
     this.pdfBase64 = '';
@@ -156,6 +164,7 @@ export class InternalDocumentsComponent implements OnInit {
   }
 
   loadFolders(): void {
+    const request = ++this.folderRequest;
     const requestedFolder = this.selectedFolder;
     this.http
       .post<Array<DocumentFolder | string>>(
@@ -167,11 +176,11 @@ export class InternalDocumentsComponent implements OnInit {
       )
       .subscribe({
         next: (folders) => {
-          if (requestedFolder !== this.selectedFolder) return;
+          if (this.destroyed || request !== this.folderRequest || requestedFolder !== this.selectedFolder) return;
           this.folders = (folders || []).map(folder => typeof folder === 'string' ? { name: folder } : folder);
         },
         error: (err) => {
-          if (requestedFolder !== this.selectedFolder) return;
+          if (this.destroyed || request !== this.folderRequest || requestedFolder !== this.selectedFolder) return;
           console.error('FOLDERS ERROR:', err);
           this.folders = [];
         },
@@ -179,9 +188,12 @@ export class InternalDocumentsComponent implements OnInit {
   }
 
   createFolder(): void {
+    if (this.documentBusy || this.destroyed) return;
+    const requestedFolder = this.selectedFolder;
     const folder = (this.newFolderName || '').trim();
     if (!folder) return alert('Inserisci un nome');
 
+    this.documentMutation = true;
     this.http
       .post(
         this.globalService.url + 'admin/internal-documents/createFolder',
@@ -190,9 +202,10 @@ export class InternalDocumentsComponent implements OnInit {
           headers: this.globalService.headers,
           responseType: 'text',
         },
-      )
+      ).pipe(finalize(() => this.documentMutation = false))
       .subscribe({
         next: () => {
+          if (this.destroyed || requestedFolder !== this.selectedFolder) return;
           this.newFolderName = '';
           this.loadFolders();
         },
@@ -203,42 +216,39 @@ export class InternalDocumentsComponent implements OnInit {
       });
   }
 
-  async deleteFolder(folder: string): Promise<void> {
-    if (!await this.appDialog.confirm(`Eliminare la cartella "${folder}"?`)) return;
+  private async mutateDocument(action: (folder: string) => Promise<void>): Promise<void> {
+    if (this.documentBusy || this.destroyed) return;
+    const folder = this.selectedFolder;
+    this.documentMutation = true;
+    try { await action(folder); }
+    catch (error) { if (!this.destroyed) this.appDialog.showHttpError(error, 'Operazione sul documento non completata.'); }
+    finally { this.documentMutation = false; }
+  }
 
-    this.http
-      .post(
-        this.globalService.url + 'admin/internal-documents/deleteFolder',
-        { folder: this.joinPath(this.selectedFolder, folder) },
-        {
-          headers: this.globalService.headers,
-          responseType: 'text',
-        },
-      )
-      .subscribe({
-        next: () => {
-          this.refreshDirectory();
-        },
-        error: (err) => {
-          console.error('DELETE FOLDER ERROR:', err);
-          alert('Errore eliminazione cartella');
-        },
-      });
+  async deleteFolder(folder: string): Promise<void> {
+    await this.mutateDocument(async current => {
+      if (!await this.appDialog.confirm(`Eliminare la cartella "${folder}"?`) || this.destroyed || current !== this.selectedFolder) return;
+      await firstValueFrom(this.http.post(this.globalService.url + 'admin/internal-documents/deleteFolder', { folder: this.joinPath(current, folder) }, { headers: this.globalService.headers, responseType: 'text' }));
+      if (!this.destroyed && current === this.selectedFolder) this.refreshDirectory();
+    });
   }
 
   selectFolder(folder: string): void {
+    if (this.documentBusy || this.destroyed) return;
     this.selectedFolder = this.joinPath(this.selectedFolder, folder);
     this.documentSearch = '';
     this.refreshDirectory();
   }
 
   selectRoot(): void {
+    if (this.documentBusy || this.destroyed) return;
     this.selectedFolder = '';
     this.documentSearch = '';
     this.refreshDirectory();
   }
 
   goUp(): void {
+    if (this.documentBusy || this.destroyed) return;
     this.selectedFolder = this.parentPath(this.selectedFolder);
     this.documentSearch = '';
     this.refreshDirectory();
@@ -247,6 +257,7 @@ export class InternalDocumentsComponent implements OnInit {
   // ============ FILES ============
 
   loadFiles(): void {
+    const request = ++this.fileRequest;
     const requestedFolder = this.selectedFolder;
     const body = { folder: this.selectedFolder };
 
@@ -257,7 +268,7 @@ export class InternalDocumentsComponent implements OnInit {
       })
       .subscribe({
         next: (res) => {
-          if (requestedFolder !== this.selectedFolder) return;
+          if (this.destroyed || request !== this.fileRequest || requestedFolder !== this.selectedFolder) return;
           try {
             this.files = JSON.parse(res) || [];
           } catch {
@@ -265,7 +276,7 @@ export class InternalDocumentsComponent implements OnInit {
           }
         },
         error: (err) => {
-          if (requestedFolder !== this.selectedFolder) return;
+          if (this.destroyed || request !== this.fileRequest || requestedFolder !== this.selectedFolder) return;
           console.error('LIST ERROR:', err);
           this.files = [];
           alert('Errore caricamento files');
@@ -312,7 +323,7 @@ export class InternalDocumentsComponent implements OnInit {
   }
 
   private async uploadFiles(files: File[], resetInput?: () => void): Promise<void> {
-    if (this.isUploading) return;
+    if (this.documentBusy || this.destroyed) return;
     if (!files.length) {
       resetInput?.();
       return;
@@ -365,6 +376,7 @@ export class InternalDocumentsComponent implements OnInit {
     const filename = this.storedFileName(fileOrName);
     if (!filename) return;
 
+    const request = ++this.previewRequest;
     this.currentFilename = filename;
     this.fileType = this.getFileType(this.displayFileName(fileOrName) || filename);
     this.pdfBase64 = '';
@@ -388,9 +400,11 @@ export class InternalDocumentsComponent implements OnInit {
         )
         .subscribe({
           next: (blob) => {
+            if (this.destroyed || request !== this.previewRequest) return;
             this.imageUrl = URL.createObjectURL(blob);
           },
           error: (err) => {
+            if (this.destroyed || request !== this.previewRequest) return;
             console.error('IMAGE PREVIEW ERROR:', err);
             alert('Errore apertura immagine');
           },
@@ -406,8 +420,9 @@ export class InternalDocumentsComponent implements OnInit {
         responseType: 'text',
       })
       .subscribe({
-        next: (base64) => (this.pdfBase64 = base64 || ''),
+        next: (base64) => { if (!this.destroyed && request === this.previewRequest) this.pdfBase64 = base64 || ''; },
         error: (err) => {
+          if (this.destroyed || request !== this.previewRequest) return;
           console.error('GETPDF ERROR:', err);
           alert('Errore apertura PDF');
         },
@@ -511,33 +526,14 @@ export class InternalDocumentsComponent implements OnInit {
   }
 
   async deleteFile(fileOrName: any): Promise<void> {
-    const filename = this.storedFileName(fileOrName);
-    if (!filename) return;
-
-    if (!await this.appDialog.confirm(`Eliminare il file "${this.displayFileName(fileOrName)}"?`)) return;
-
-    const body = { folder: this.selectedFolder, filename };
-
-    this.http
-      .post(this.globalService.url + 'admin/internal-documents/delete', body, {
-        headers: this.globalService.headers,
-        responseType: 'text',
-      })
-      .subscribe({
-        next: () => {
-          this.files = this.files.filter((f: any) => f.filename !== filename);
-          if (this.currentFilename === filename) {
-            this.currentFilename = '';
-            this.pdfBase64 = '';
-            this.clearImageUrl();
-            this.fileType = 'other';
-          }
-        },
-        error: (err) => {
-          console.error('DELETE FILE ERROR:', err);
-          alert('Errore eliminazione file');
-        },
-      });
+    await this.mutateDocument(async folder => {
+      const filename = this.storedFileName(fileOrName);
+      if (!filename || !await this.appDialog.confirm(`Eliminare il file "${this.displayFileName(fileOrName)}"?`) || this.destroyed || folder !== this.selectedFolder) return;
+      await firstValueFrom(this.http.post(this.globalService.url + 'admin/internal-documents/delete', { folder, filename }, { headers: this.globalService.headers, responseType: 'text' }));
+      if (this.destroyed || folder !== this.selectedFolder) return;
+      this.files = this.files.filter((f: any) => f.filename !== filename);
+      if (this.currentFilename === filename) { this.previewRequest++; this.currentFilename = ''; this.pdfBase64 = ''; this.clearImageUrl(); this.fileType = 'other'; }
+    });
   }
 
   // ============ UI UTILS ============

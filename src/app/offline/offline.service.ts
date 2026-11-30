@@ -94,14 +94,26 @@ export class OfflineService {
     });
     return this.runtimeLease;
   }
-  private async claim(row: PendingOperation, recoverAbandoned = false): Promise<string | false> {
+  private async claim(row: PendingOperation, recoverAbandoned = false, forCancellation = false): Promise<string | false> {
     const leaseOwner = await this.ensureRuntimeLease() ? this.draftWriter : undefined;
     let abandonedOwner: string | undefined;
     if (recoverAbandoned && leaseOwner && row.automatic && row.leaseOwner && row.leaseOwner !== leaseOwner && (row.leaseUntil || 0) > Date.now() && this.receiptLookup.has(row.owner)) {
       const available = await navigator.locks.request(`mv-offline-runtime:${row.leaseOwner}`, { ifAvailable: true }, lock => !!lock);
       if (available) abandonedOwner = row.leaseOwner;
     }
-    return this.store.claim(row.id, row.hash, leaseOwner, abandonedOwner);
+    return this.store.claim(row.id, row.hash, leaseOwner, abandonedOwner, forCancellation);
+  }
+  private async hasLiveSender(row: PendingOperation): Promise<boolean> {
+    const runtime = ((row.leaseUntil || 0) > 0 ? row.leaseOwner : undefined) ||
+      (row.foreground && !row.attempted ? row.draftWriter : undefined);
+    if (runtime && navigator.locks) {
+      try {
+        // A missing receipt only means the request has not reached the server
+        // yet. A suspended/slow live tab must retain ownership of that request.
+        return await navigator.locks.request(`mv-offline-runtime:${runtime}`, { ifAvailable: true }, lock => !lock);
+      } catch { /* Older browsers retain the bounded lease/grace period below. */ }
+    }
+    return (row.leaseUntil || 0) > Date.now() || !!row.foreground && !row.attempted && (row.foregroundUntil || 0) > Date.now();
   }
   registerDraftPage(page: string): () => void {
     this.draftPages.set(page, (this.draftPages.get(page) || 0) + 1);
@@ -170,6 +182,11 @@ export class OfflineService {
     if (this.session()?.owner !== owner) return;
     // Older clients kept a rejected preflight as pending even after "Save anyway" succeeded.
     for (const row of stored) {
+      // Old versions journaled this query as a mutation. Retire only that
+      // verified read endpoint, without touching invoice writes or live senders.
+      if (row.owner === owner && row.method === 'POST' && row.path === '/invoices/events' && !await this.hasLiveSender(row)) {
+        if (await this.store.archiveSuperseded(row.id, owner)) continue;
+      }
       const known = this.recentCompletions.get(row.id)?.row;
       if (row.owner === owner && known?.hash === row.hash && known.response && !this.finishing.has(row.id)) {
         row.state = known.state;
@@ -231,6 +248,22 @@ export class OfflineService {
   private pending(row: PendingOperation): HttpErrorResponse {
     return new HttpErrorResponse({ status: 0, url: row.url, error: { code: 'OFFLINE_PENDING', state: row.state, operationId: row.id, error: row.error || PENDING_MESSAGE } });
   }
+  private async waitForCellPredecessor(row: PendingOperation): Promise<boolean> {
+    const end = Date.now() + 15000;
+    while (Date.now() < end && navigator.onLine && this.session()?.owner === row.owner && !this.session()?.expired) {
+      const previous = this.operations.value.filter(other => other.id !== row.id &&
+        scopesOverlap(operationScope(other.path, other.body), operationScope(row.path, row.body)) &&
+        (other.state === 'waiting' || other.blocksQueue) &&
+        (other.sequence || Date.parse(other.createdAt)) < (row.sequence || Date.parse(row.createdAt)));
+      if (!previous.length) return true;
+      // Fast edits of the same cell are normal. Keep the newer journal durable
+      // while the live predecessor finishes; uncertain/offline writes still
+      // follow the existing recovery protocol instead of being forced through.
+      for (const other of previous) if (!await this.hasLiveSender(other)) return false;
+      await new Promise(resolve => setTimeout(resolve, 50));
+    }
+    return false;
+  }
   private async save(req: HttpRequest<any>, next: HttpHandlerFn, owner: string, path: string): Promise<HttpResponse<any>> {
     // File hashing can take time. Later edits must remain newer than the
     // submitted snapshot, including when its editor closes before confirmation.
@@ -245,6 +278,9 @@ export class OfflineService {
     const unconfirmedDirect = () => Array.from(this.volatile.values()).some(item => item.owner === owner && scopesOverlap(operationScope(item.path, item.body), operationScope(path, candidate?.body)) && item.dedup !== candidate?.dedup);
     const directConflict = () => this.replacementError('Il tentativo precedente non ha ancora una conferma e l’archivio locale non è disponibile. Attendi la conferma o riprova gli stessi dati prima di inviare modifiche.');
     try {
+      // Own the runtime before publishing a foreground journal to other tabs,
+      // even when hashing or IndexedDB housekeeping takes longer than the grace.
+      await this.ensureRuntimeLease();
       const body = await encodeBody(req.body), hash = await bodyHash(body);
       const headers: Record<string, string> = {};
       for (const key of ['Content-Type', 'Accept', 'If-Match', 'If-Unmodified-Since', 'X-Skip-Global-Error-Popup']) if (req.headers.has(key)) headers[key] = req.headers.get(key)!;
@@ -277,7 +313,11 @@ export class OfflineService {
       if (unconfirmedDirect()) throw directConflict();
       const known = await this.store.allOperations();
       const completion = known.concat(Array.from(this.recentCompletions.values(), entry => entry.row)).find(item => item.owner === owner && item.dedup === candidate!.dedup && item.state === 'done' && item.response);
-      const previous = candidate.intent ? known.find(item => item.owner === owner && item.intent === candidate!.intent && item.dedup !== candidate!.dedup && item.state !== 'archived') : undefined;
+      // Only a new explicit submission can replace this server-cancelled key.
+      // Background sync still never replays rejected/manual requests.
+      const cancelled = known.find(item => item.owner === owner && item.dedup === candidate!.dedup &&
+        !item.automatic && item.state === 'rejected' && this.errorPayload({ error: item.response?.body })?.code === 'OFFLINE_REQUIRES_CONNECTION');
+      const previous = cancelled || (candidate.intent ? known.find(item => item.owner === owner && item.intent === candidate!.intent && item.dedup !== candidate!.dedup && item.state !== 'archived') : undefined);
       replacing = !!previous;
       row = completion || (previous ? await this.replacePending(candidate, previous) : await this.store.enqueue(candidate));
       persisted = true;
@@ -320,7 +360,8 @@ export class OfflineService {
       await this.failed(row, error); await this.refresh(); throw error;
     }
     // Preserve chronology within the same domain, including entry/exit clock-ins.
-    const earlier = this.operations.value.some(other => other.id !== row.id && scopesOverlap(operationScope(other.path, other.body), operationScope(row.path, row.body)) && (other.state === 'waiting' || other.blocksQueue) && (other.sequence || Date.parse(other.createdAt)) < (row.sequence || Date.parse(row.createdAt)));
+    let earlier = this.operations.value.some(other => other.id !== row.id && scopesOverlap(operationScope(other.path, other.body), operationScope(row.path, row.body)) && (other.state === 'waiting' || other.blocksQueue) && (other.sequence || Date.parse(other.createdAt)) < (row.sequence || Date.parse(row.createdAt)));
+    if (earlier && isAttendanceCellSave(path) && await this.waitForCellPredecessor(row)) earlier = false;
     if (earlier) { row.foreground = false; row.error = row.automatic ? 'Invio automatico in attesa della conferma precedente. Dati conservati sul dispositivo.' : 'Dati conservati sul dispositivo. Attendi la conferma precedente e riapri il modulo con connessione per completare il salvataggio.'; await this.store.saveFailure(row); await this.refresh(); throw this.pending(row); }
     if (!navigator.onLine && !await this.serverReachable(owner)) {
       row.foreground = false; row.error = row.automatic ? 'Connessione assente. Dati conservati sul dispositivo: invio automatico al ritorno della rete.' : 'Connessione assente. Dati conservati sul dispositivo: riapri il modulo con connessione per completare il salvataggio.';
@@ -635,10 +676,20 @@ export class OfflineService {
     }
     if (result.state === 'missing' && !row.automatic &&
         !(row.method === 'POST' && isAttendanceCellSave(row.path)) && this.cancelPending.has(row.owner)) {
-      const cancelled = await this.reserveCancellation(row);
-      if (cancelled.state === 'cancelled') {
-        await this.failed(row, new HttpErrorResponse({ status: 409, error: { code: 'OFFLINE_REQUIRES_CONNECTION', error: 'Questa operazione richiede i dati aggiornati del server. La copia locale è conservata: riapri il modulo per applicare le modifiche.' } }));
-        return true;
+      // The lookup awaited the network: a foreground retry may now own this
+      // row. Claim atomically before reserving a destructive cancellation.
+      const leaseToken = await this.claim(row, false, true);
+      if (!leaseToken) return false;
+      row.attempted = true;
+      try {
+        const cancelled = await this.reserveCancellation(row);
+        if (cancelled.state === 'cancelled') {
+          await this.failed(row, new HttpErrorResponse({ status: 409, error: { code: 'OFFLINE_REQUIRES_CONNECTION', error: 'Questa operazione richiede i dati aggiornati del server. La copia locale è conservata: riapri il modulo per applicare le modifiche.' } }), false, leaseToken);
+          return true;
+        }
+      } finally {
+        row.leaseUntil = 0;
+        await this.store.saveFailure(row, leaseToken);
       }
     }
     if (result.state !== 'completed') return false;
@@ -713,9 +764,12 @@ export class OfflineService {
         if (item.state === 'done') continue;
         if (item.state === 'rejected') continue;
         if (item.waitingForLogin) { item.nextAttempt = 0; item.waitingForLogin = false; }
-        // An online request is a silent delivery journal, not an offline item.
-        // Give its submitting tab time to claim it; a crash is recovered afterwards.
-        if (item.foreground && !item.attempted && (item.foregroundUntil || 0) > Date.now()) { stalledScopes.add(scope); continue; }
+        // Do not reconcile/cancel a live sender, including an attempted write
+        // still travelling to the server. Closed runtimes remain recoverable.
+        if (await this.hasLiveSender(item)) {
+          if (item.id === manualId) this.notice.next('Questo salvataggio risulta già in invio, anche da un’altra scheda. Attendi il suo esito e poi riprova.');
+          stalledScopes.add(scope); continue;
+        }
         // Reads can confirm later operations without changing write chronology.
         // Old manual operations may not have recorded their attempt count.
         if ((item.state === 'blocked' || item.attempted || item.attempts > 0 || !item.automatic) && (reconnect || item.id === manualId || item.nextAttempt <= Date.now())) {

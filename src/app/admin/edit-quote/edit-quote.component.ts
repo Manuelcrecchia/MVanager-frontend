@@ -71,6 +71,11 @@ export class EditQuoteComponent {
   trackByFieldRow = trackByMappedFieldRow;
   validationErrors: Record<string, string> = {};
   isSaving = false;
+  isLoading = false;
+  loadError = '';
+  private loadGeneration = 0;
+  private requestedQuoteId = '';
+  retryQuoteLoad(): void { if (!this.isLoading) this.ngOnInit(); }
   saveMessage = '';
 
   private draft?: DraftHandle;
@@ -168,6 +173,7 @@ export class EditQuoteComponent {
   ) {}
 
   ngOnInit() {
+    this.isLoading = true;
     const numeroPreventivo =
       this.route.snapshot.paramMap.get('numeroPreventivo') ||
       this.route.snapshot.queryParamMap.get('numeroPreventivo') ||
@@ -183,11 +189,18 @@ export class EditQuoteComponent {
       this.loadQuotePhrases();
       if (numeroPreventivo) {
         this.caricaPreventivoFromDb(numeroPreventivo);
+      } else {
+        this.isLoading = false;
+        this.loadError = 'Seleziona il preventivo da modificare.';
       }
-    });
+    }).catch(() => { if (!this.destroyed) { this.isLoading = false; this.loadError = 'Impossibile caricare la configurazione. Riprova.'; } });
   }
 
   private caricaPreventivoFromDb(numeroPreventivo: string): void {
+    const generation = ++this.loadGeneration;
+    this.requestedQuoteId = numeroPreventivo;
+    this.isLoading = true;
+    this.loadError = '';
     this.http
       .post(
         this.globalService.url + 'quotes/getQuote',
@@ -199,10 +212,10 @@ export class EditQuoteComponent {
       )
       .subscribe({
         next: (res) => {
-          if (this.destroyed) return;
+          if (this.destroyed || generation !== this.loadGeneration) return;
           try {
             const quote = JSON.parse(res || '[]')?.[0];
-            if (!quote) return;
+            if (!quote) throw new Error('Preventivo non disponibile');
             this.quoteModelService.resetQuoteModel();
             Object.assign(this.quoteModelService as any, quote);
             this.ensureQuoteTypeSelection();
@@ -212,18 +225,24 @@ export class EditQuoteComponent {
             );
             this.refreshVisibleQuoteFields();
             this.protectDraft();
+            this.isLoading = false;
           } catch (err) {
+            this.isLoading = false;
+            this.loadError = 'Impossibile caricare il preventivo. Riprova il caricamento.';
             console.error('Errore parsing preventivo:', err);
           }
         },
         error: (err) => {
+          if (this.destroyed || generation !== this.loadGeneration) return;
+          this.isLoading = false;
+          this.loadError = 'Impossibile caricare il preventivo. Riprova il caricamento.';
           console.error('Errore caricamento preventivo:', err);
         },
       });
   }
 
   editQuote() {
-    if (this.isSaving || this.destroyed) return;
+    if (this.isSaving || this.destroyed || this.isLoading || this.loadError) return;
     this.checkConfirmation();
     if (this.isSaving) return;
     if (this.draftConflict) {

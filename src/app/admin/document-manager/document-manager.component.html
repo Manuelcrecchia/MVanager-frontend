@@ -32,7 +32,7 @@
 <app-document-explorer
   *ngIf="!documentAccessError"
   [entries]="explorerEntries" [path]="selectedFolder" rootLabel="Documenti" dateLabel="Data di caricamento / creazione"
-  [uploading]="isUploading" [managedFolder]="isDeadlineManagedFolder()"
+  [uploading]="isUploading" [busy]="documentBusy" [managedFolder]="isDeadlineManagedFolder()"
   [writable]="!isDeadlineManagedFolder() && canUseDocumentAction('EDIT')" [allowRename]="true"
   [allowDelete]="!isDeadlineManagedFolder() && canUseDocumentAction('DELETE')"
   [allowEmail]="canUseDocumentAction('SEND')" [allowPrint]="canPrintDocuments"

@@ -63,7 +63,7 @@
         >
           <!-- 🏷 Cliente/Lavoro -->
           <td [attr.data-label]="isWarehouseMode() ? 'Sede' : 'Cliente / Lavoro'">
-            <strong>{{ work.label }}</strong>
+            <strong>{{ work.label }}</strong><div class="mt-2" *ngIf="canRequestRegister(work)"><button type="button" class="btn btn-sm btn-outline-primary" (click)="requestRegister(work)">Richiedi registro</button></div>
             <div *ngIf="work.summary" class="small text-muted">Riepilogo giornaliero</div>
           </td>
 

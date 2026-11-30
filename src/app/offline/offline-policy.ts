@@ -3,6 +3,7 @@ import type { StoredBody } from './offline-codec';
 // Explicit reads: several legacy APIs use POST for queries.
 export function isOfflineRead(method: string, path: string): boolean {
   if (/\/(login|accept|public|email|auth|offline|users|settings|devices)(\/|$)/i.test(path)) return false;
+  if (method === 'POST' && path === '/invoices/events') return true;
   return method === 'GET' || (method === 'POST' && /\/(get[^/]*|list|folders|byDate|search|download[^/]*|preview|export[^/]*|pdf|document|generatePdf|route-matrix|status-report|duplicate-check|candidate-duplicate-check|validate)$/i.test(path));
 }
 export function isProtectedWrite(method: string, path: string): boolean {

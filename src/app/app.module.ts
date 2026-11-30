@@ -104,6 +104,7 @@ import { CreateShiftComponent } from './admin/create-shift/create-shift.componen
 import { AssignDialogComponent } from './admin/assign-dialog/assign-dialog.component';
 import { GestionePermessiComponent } from './admin/gestione-permessi/gestione-permessi.component';
 import { PermissionDetailComponent } from './admin/permission-detail/permission-detail.component';
+import { StampingSettingsComponent } from './admin/stamping-settings/stamping-settings.component';
 import { TimbratureHomeComponent } from './admin/timbrature-home/timbrature-home.component';
 import { TimbratureDettaglioComponent } from './admin/timbrature-dettaglio/timbrature-dettaglio.component';
 import { CustomModalComponent } from './admin/timbrature-dettaglio/custom-modal/custom-modal.component';
@@ -182,6 +183,7 @@ registerLocaleData(localeIt);
     GestionePermessiComponent,
     PermissionDetailComponent,
     TimbratureHomeComponent,
+    StampingSettingsComponent,
     TimbratureDettaglioComponent,
     GestioneAssenzeComponent,
     LeaveSettingsComponent,

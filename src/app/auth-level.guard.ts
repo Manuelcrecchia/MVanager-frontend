@@ -32,7 +32,7 @@ export class AuthLevelGuard implements CanActivate {
     EMPLOYEE_PERMITS_MANAGE: 'leaveRequests',
     STAMPING_VIEW: 'stamping',
     STAMPING_MANAGE: 'stamping',
-    STAMPING_WAREHOUSES_MANAGE: 'stamping',
+    STAMPING_WAREHOUSES_MANAGE: 'stampingSettings',
     CUSTOMERS_VIEW: 'customers',
     CUSTOMERS_MANAGE: 'customers',
     CUSTOMERS_NOTES_VIEW: 'customers',

@@ -56,6 +56,7 @@ export class AdminShellRedirectGuard implements CanActivate {
     'settingsemployees',
     'statistiche',
     'timbratureDettaglio',
+    'stampingSettings',
     'timbratureHome',
     'userSettings',
     'vehicle-deadlines',

@@ -1,0 +1,171 @@
+<div class="standard-management-page"><header class="mv-entity-toolbar"><div class="mv-entity-toolbar__title"><h1>Impostazioni tag e posizione</h1></div><div class="mv-entity-toolbar__controls"><button type="button" class="btn mv-toolbar-back" (click)="back()">← Torna indietro</button></div></header><div class="container">
+  <p *ngIf="loading" role="status">Caricamento impostazioni…</p>
+  <div class="alert alert-danger" *ngIf="settingsError" role="alert">{{ settingsError }}</div>
+  <button type="button" class="btn btn-outline-primary" *ngIf="!loading && !stampingConfig.mode" (click)="load()">Riprova caricamento</button>
+  <section class="warehouse-settings" *ngIf="!loading && stampingConfig.mode" [attr.inert]="settingsSaving ? '' : null">
+    <h2>Tag NFC e controllo della posizione</h2>
+    <label class="gps-default"><input type="checkbox" name="locationRequired" [(ngModel)]="stampingSettingsForm.locationRequired"> Richiedi il GPS per impostazione predefinita</label>
+    <p>La regola vale per tutti i tag senza eccezioni. Il tag NFC corretto è sempre obbligatorio, anche quando il GPS è disattivato.</p>
+    <label class="mb-3">Raggio consentito dal luogo di lavoro (metri)
+      <input type="number" class="form-control" min="50" max="500" step="1" name="locationRadiusMeters" [(ngModel)]="stampingSettingsForm.locationRadiusMeters" [disabled]="!canManageStampingSettings() || settingsSaving">
+    </label>
+    <p>Il raggio si applica ai tag con controllo GPS attivo. I punti dei clienti sono ricavati dall’indirizzo di lavoro; le coordinate manuali si impostano in Modifica cliente.</p>
+    <ng-container *ngIf="isWarehouseMode()">
+    <div class="warehouse-settings__head">
+      <div>
+        <h3>Tag di sedi e mezzi</h3>
+        <p>Per un magazzino scegli GPS obbligatorio; per un furgone in movimento scegli Solo NFC. Le coordinate salvate restano disponibili se riattivi il GPS.</p>
+      </div>
+      <button
+        type="button"
+        class="btn btn-sm btn-outline-primary"
+        (click)="addWarehouseLocation()"
+        [disabled]="!canManageStampingSettings() || settingsSaving"
+      >
+        <i class="fas fa-plus"></i> Aggiungi tag
+      </button>
+    </div>
+
+    <div class="warehouse-location-list">
+      <div
+        class="warehouse-location-row"
+        *ngFor="let location of stampingSettingsForm.warehouseLocations; let i = index"
+      >
+        <label>
+          <span>Codice tag NFC</span>
+          <input
+            class="form-control"
+            [(ngModel)]="location.tagId"
+            name="warehouseTag{{ i }}"
+            placeholder="MAGAZZINO"
+            [disabled]="!canManageStampingSettings() || settingsSaving"
+          />
+        </label>
+
+        <label>
+          <span>ID sede interno</span>
+          <input
+            class="form-control"
+            [(ngModel)]="location.locationId"
+            name="warehouseLocation{{ i }}"
+            placeholder="__magazzino__"
+            [disabled]="!canManageStampingSettings() || settingsSaving"
+          />
+        </label>
+
+        <label>
+          <span>Nome sede o mezzo</span>
+          <input
+            class="form-control"
+            [(ngModel)]="location.label"
+            name="warehouseLabel{{ i }}"
+            placeholder="Magazzino"
+            [disabled]="!canManageStampingSettings() || settingsSaving"
+          />
+        </label>
+
+        <button
+          type="button"
+          class="btn btn-sm btn-outline-danger"
+          (click)="removeWarehouseLocation(i)"
+          [disabled]="
+            !canManageStampingSettings() ||
+            settingsSaving ||
+            stampingSettingsForm.warehouseLocations.length <= 1
+          "
+        >
+          Rimuovi
+        </button>
+        <label>Controllo posizione
+          <select class="form-control" [(ngModel)]="location.locationPolicy" name="warehousePolicy{{i}}">
+            <option value="inherit">Usa regola aziendale</option><option value="required">GPS obbligatorio · postazione fissa</option><option value="disabled">Solo NFC · nessun controllo GPS</option>
+          </select>
+          <small>{{ effectiveGps(location.locationPolicy) ? 'GPS attivo' : 'Solo NFC' }}</small>
+        </label>
+        <label>Latitudine sede<input type="number" step="any" min="-90" max="90" class="form-control" [(ngModel)]="location.latitude" name="warehouseLatitude{{ i }}" [disabled]="!canManageStampingSettings() || settingsSaving"></label>
+        <label>Longitudine sede<input type="number" step="any" min="-180" max="180" class="form-control" [(ngModel)]="location.longitude" name="warehouseLongitude{{ i }}" [disabled]="!canManageStampingSettings() || settingsSaving"></label>
+      </div>
+    </div>
+
+    <div class="warehouse-settings__toggles">
+      <label>
+        <input
+          type="checkbox"
+          [(ngModel)]="stampingSettingsForm.allowCustomerTagFallback"
+          name="allowCustomerTagFallback"
+          (ngModelChange)="loadCustomers()"
+          [disabled]="!canManageStampingSettings() || settingsSaving"
+        />
+        Accetta anche tag cliente se nessuna sede corrisponde
+      </label>
+
+      <label>
+        <input
+          type="checkbox"
+          [(ngModel)]="stampingSettingsForm.compareWithShifts"
+          name="compareWithShifts"
+          [disabled]="!canManageStampingSettings() || settingsSaving"
+        />
+        Confronta le timbrature di sede con i turni pianificati
+      </label>
+
+      <label>
+        <input
+          type="checkbox"
+          [(ngModel)]="stampingSettingsForm.splitWarehouseStampings"
+          name="splitWarehouseStampings"
+          [disabled]="!canManageStampingSettings() || settingsSaving"
+        />
+        Dividi le timbrature per singola sede
+      </label>
+    </div>
+
+    </ng-container>
+    <section class="customer-policies" *ngIf="showsCustomers()">
+      <h3>Tag dei clienti</h3>
+      <p>Ogni cliente usa il proprio numero completo come codice NFC. I vecchi tag numerici restano validi per lo stesso cliente. Le regole cliente si salvano con il pulsante della riga.</p>
+      <p *ngIf="!canViewCustomers()">Per consultare e configurare i tag cliente serve anche il permesso “Visualizza clienti”.</p>
+      <ng-container *ngIf="canViewCustomers()">
+        <label class="customer-search">Cerca cliente<input type="search" class="form-control" name="customerSearch" [(ngModel)]="customerSearch" (ngModelChange)="searchCustomers()" placeholder="Numero o nome cliente"></label>
+        <p *ngIf="customersLoading" role="status">Caricamento clienti…</p>
+        <div class="alert alert-danger" *ngIf="customerError" role="alert">{{customerError}} <button type="button" class="btn btn-outline-primary" (click)="loadCustomers(customerOffset)">Riprova</button></div>
+        <div class="customer-tag-list" *ngIf="!customersLoading && !customerError">
+          <article class="customer-tag-row" *ngFor="let row of customers">
+            <div><strong>{{row.number}} · {{row.name}}</strong><small>Codice NFC: {{row.tagCode}}</small><small *ngIf="!row.active" class="settings-error">Cliente non attivo: timbrature bloccate</small></div>
+            <label>Controllo posizione per {{row.number}}<select class="form-control" [name]="'customerPolicy_' + row.id" [(ngModel)]="row.locationPolicy" [disabled]="!!row.saving"><option value="inherit">Usa regola aziendale</option><option value="required">GPS obbligatorio</option><option value="disabled">Solo NFC</option></select><small>{{effectiveGps(row.locationPolicy) ? 'GPS attivo' : 'Solo NFC'}}</small></label>
+            <div><button type="button" class="btn btn-outline-primary" (click)="saveCustomerPolicy(row)" [disabled]="!!row.saving" [attr.aria-label]="'Salva regola cliente ' + row.number">{{row.saving ? 'Salvataggio…' : 'Salva regola'}}</button><small class="settings-message" *ngIf="row.message" role="status">{{row.message}}</small><small class="settings-error" *ngIf="row.error" role="alert">{{row.error}}</small></div>
+          </article>
+          <p *ngIf="!customers.length">Nessun cliente trovato.</p>
+        </div>
+        <nav class="customer-pagination" aria-label="Pagine clienti"><button type="button" class="btn btn-outline-secondary" (click)="loadCustomers(customerOffset - customerLimit)" [disabled]="customersLoading || customerOffset === 0">Clienti precedenti</button><span>{{customerTotal ? customerOffset + 1 : 0}}–{{customerOffset + customers.length}} di {{customerTotal}}</span><button type="button" class="btn btn-outline-secondary" (click)="loadCustomers(customerOffset + customerLimit)" [disabled]="customersLoading || customerOffset + customerLimit >= customerTotal">Clienti successivi</button></nav>
+      </ng-container>
+    </section>
+    <section class="customer-policies">
+      <div class="warehouse-settings__head"><div><h3>Tag indipendenti dai clienti</h3><p>Aggiungi sedi, mezzi o altri punti aziendali. Il codice NFC (TAG1, TAG2…) viene assegnato automaticamente dal server, con una sequenza separata per ogni azienda.</p></div><button type="button" class="btn btn-outline-primary" (click)="addStandaloneTag()">Aggiungi tag indipendente</button></div>
+      <p *ngIf="!stampingSettingsForm.standaloneTags.length">Nessun tag indipendente configurato.</p>
+      <article class="warehouse-location-row" *ngFor="let tag of stampingSettingsForm.standaloneTags; let i = index">
+        <label>Codice NFC indipendente<input class="form-control" [name]="'standaloneCode' + i" [value]="tag.tagId" readonly placeholder="Assegnato al salvataggio"><small>{{tag.tagId ? "Programma il tag fisico con questo codice." : "Salva le impostazioni per ottenere il codice da programmare."}}</small></label>
+        <label>Nome tag indipendente<input class="form-control" [name]="'standaloneLabel' + i" [(ngModel)]="tag.label" maxlength="120" placeholder="Ufficio, magazzino o furgone"></label>
+        <label>Controllo posizione tag indipendente<select class="form-control" [name]="'standalonePolicy' + i" [(ngModel)]="tag.locationPolicy"><option value="inherit">Usa regola aziendale</option><option value="required">GPS obbligatorio</option><option value="disabled">Solo NFC</option></select><small>{{effectiveGps(tag.locationPolicy) ? 'GPS attivo' : 'Solo NFC'}}</small></label>
+        <label>Latitudine tag indipendente<input type="number" class="form-control" [name]="'standaloneLatitude' + i" [(ngModel)]="tag.latitude" min="-90" max="90" step="any"></label>
+        <label>Longitudine tag indipendente<input type="number" class="form-control" [name]="'standaloneLongitude' + i" [(ngModel)]="tag.longitude" min="-180" max="180" step="any"></label>
+        <label class="gps-default"><input type="checkbox" [name]="'standaloneActive' + i" [(ngModel)]="tag.active"> Tag abilitato</label>
+        <p *ngIf="!tag.active">Il tag è disattivato; le timbrature già registrate restano nello storico.</p>
+        <button *ngIf="!tag.locationId" type="button" class="btn btn-outline-secondary" (click)="discardNewTag(i)">Annulla nuovo tag</button>
+      </article>
+    </section>
+    <div class="warehouse-settings__actions">
+      <span class="settings-message" *ngIf="settingsMessage">{{ settingsMessage }}</span>
+      
+      <button
+        type="button"
+        class="btn btn-sm btn-success"
+        (click)="saveStampingSettings()"
+        [disabled]="!canManageStampingSettings() || settingsSaving"
+      >
+        {{ settingsSaving ? 'Salvataggio...' : 'Salva impostazioni tag' }}
+      </button>
+    </div>
+  </section>
+
+</div></div>

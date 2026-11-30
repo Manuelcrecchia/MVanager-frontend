@@ -38,6 +38,7 @@
 
   <div class="invoice-feedback error" *ngIf="error" role="alert"><i class="fas fa-exclamation-circle"></i>{{ error }}</div>
   <div class="invoice-feedback success" *ngIf="success && !error" role="status" aria-live="polite"><i class="fas fa-check-circle"></i>{{ success }}</div>
+  <div class="invoice-feedback" *ngIf="selected.customerDocument?.state === 'pending'" role="status">{{ selected.customerDocument?.message }}</div>
 
   <div class="invoice-layout" *ngIf="activeView === 'invoices'">
     <aside class="invoice-list" *ngIf="pageMode === 'list'">
@@ -55,8 +56,8 @@
             <i class="fas fa-paper-plane"></i> Da inviare SdI <strong>{{ unsentSdiCount }}</strong><span *ngIf="overdueSdiCount"> · {{ overdueSdiCount }} oltre soglia</span>
           </button>
           <button type="button" class="ghost-btn" (click)="newProforma()" [disabled]="!canManage"><i class="fas fa-file-invoice"></i> Proforma</button>
-          <button type="button" class="ghost-btn" *ngIf="directionFilter === 'outbound'" (click)="importSalesHistory()" [disabled]="!canManage || saving"><i class="fas fa-file-import"></i> Import storico</button>
-          <button type="button" class="ghost-btn" *ngIf="directionFilter === 'inbound'" (click)="importPassive()" [disabled]="!canManage || saving"><i class="fas fa-download"></i> Import XML</button>
+          <button type="button" class="ghost-btn" *ngIf="directionFilter === 'outbound'" (click)="importSalesHistory()" [disabled]="loadingSelectedDocument || !canManage || saving"><i class="fas fa-file-import"></i> Import storico</button>
+          <button type="button" class="ghost-btn" *ngIf="directionFilter === 'inbound'" (click)="importPassive()" [disabled]="loadingSelectedDocument || !canManage || saving"><i class="fas fa-download"></i> Import XML</button>
         </div>
       </div>
 
@@ -107,29 +108,29 @@
         <div class="form-grid compact">
           <label [class.live-invalid]="!!invoiceFieldError('number')">
             Numero
-            <input [(ngModel)]="selected.number" name="number" [readonly]="!canEdit()" />
+            <input [(ngModel)]="selected.number" name="number" [readonly]="saving || !canEdit()" />
             <small *ngIf="selected.number">Numero documento: {{ global.invoiceNumber(selected) }}</small>
             <small class="field-error" *ngIf="invoiceFieldError('number')">{{ invoiceFieldError('number') }}</small>
           </label>
           <label>
             Serie
-            <input [(ngModel)]="selected.series" (ngModelChange)="onInvoiceSeriesChange()" name="series" list="invoice-series" placeholder="Nessuna serie" [readonly]="!canEdit()" />
+            <input [(ngModel)]="selected.series" (ngModelChange)="onInvoiceSeriesChange()" name="series" list="invoice-series" placeholder="Nessuna serie" [readonly]="saving || !canEdit()" />
           </label>
           <datalist id="invoice-series"><option *ngFor="let item of seriesCatalog.series" [value]="item.code">{{ item.label }}</option></datalist>
           <label>
             Tipo
-            <select [(ngModel)]="selected.type" name="type" [disabled]="!canEdit()" (change)="onDocumentTypeChange()">
+            <select [(ngModel)]="selected.type" name="type" [disabled]="loadingSelectedDocument || saving || !canEdit()" (change)="onDocumentTypeChange()">
               <option *ngFor="let item of documentTypes" [value]="item.key" [disabled]="!canSelectInvoiceType(item.key)">{{ item.label }}</option>
             </select>
           </label>
           <label [class.live-invalid]="!!invoiceFieldError('issueDate')">
             Data
-            <input type="date" [(ngModel)]="selected.issueDate" (ngModelChange)="onInvoiceDateChange()" name="issueDate" [readonly]="!canEdit()" />
+            <input type="date" [(ngModel)]="selected.issueDate" (ngModelChange)="onInvoiceDateChange()" name="issueDate" [readonly]="saving || !canEdit()" />
             <small class="field-error" *ngIf="invoiceFieldError('issueDate')">{{ invoiceFieldError('issueDate') }}</small>
           </label>
           <label [class.live-invalid]="!!invoiceFieldError('dueDate')">
             Scadenza
-            <input type="date" [(ngModel)]="selected.dueDate" name="dueDate" [readonly]="!canEdit()" />
+            <input type="date" [(ngModel)]="selected.dueDate" name="dueDate" [readonly]="saving || !canEdit()" />
             <small class="field-error" *ngIf="invoiceFieldError('dueDate')">{{ invoiceFieldError('dueDate') }}</small>
           </label>
         </div>
@@ -137,15 +138,15 @@
         <div class="form-grid" *ngIf="selected.type === 'TD04' || selected.type === 'TD05'">
           <label>
             Fattura collegata
-            <input [(ngModel)]="selected.relatedInvoiceNumber" name="relatedInvoiceNumber" [readonly]="!canEdit()" />
+            <input [(ngModel)]="selected.relatedInvoiceNumber" name="relatedInvoiceNumber" [readonly]="saving || !canEdit()" />
           </label>
           <label>
             Data collegata
-            <input type="date" [(ngModel)]="selected.relatedInvoiceDate" name="relatedInvoiceDate" [readonly]="!canEdit()" />
+            <input type="date" [(ngModel)]="selected.relatedInvoiceDate" name="relatedInvoiceDate" [readonly]="saving || !canEdit()" />
           </label>
           <label class="wide">
             Motivo nota
-            <textarea rows="2" [(ngModel)]="selected.creditNoteReason" name="creditNoteReason" [readonly]="!canEdit()"></textarea>
+            <textarea rows="2" [(ngModel)]="selected.creditNoteReason" name="creditNoteReason" [readonly]="saving || !canEdit()"></textarea>
           </label>
         </div>
 
@@ -153,7 +154,7 @@
         <div class="form-grid">
           <label [class.live-invalid]="!!invoiceFieldError('paReferenceType')">
             Tipo riferimento
-            <select [(ngModel)]="selected.paReferenceType" name="paReferenceType" [disabled]="!canEdit()" (ngModelChange)="onPaReferenceTypeChange()">
+            <select [(ngModel)]="selected.paReferenceType" name="paReferenceType" [disabled]="loadingSelectedDocument || saving || !canEdit()" (ngModelChange)="onPaReferenceTypeChange()">
               <option value="">Nessun riferimento</option>
               <option value="order">Ordine di acquisto</option>
               <option value="contract">Contratto</option>
@@ -164,29 +165,29 @@
           </label>
           <label [class.live-invalid]="!!invoiceFieldError('paDocumentId')">
             Numero documento
-            <input [(ngModel)]="selected.paDocumentId" name="paDocumentId" maxlength="20" [disabled]="!canEdit() || !selected.paReferenceType" />
+            <input [(ngModel)]="selected.paDocumentId" name="paDocumentId" maxlength="20" [disabled]="loadingSelectedDocument || saving || !canEdit() || !selected.paReferenceType" />
             <small class="field-error" *ngIf="invoiceFieldError('paDocumentId')">{{ invoiceFieldError('paDocumentId') }}</small>
           </label>
           <label>
             Data documento
-            <input type="date" [(ngModel)]="selected.paDocumentDate" name="paDocumentDate" [disabled]="!canEdit() || !selected.paReferenceType" />
+            <input type="date" [(ngModel)]="selected.paDocumentDate" name="paDocumentDate" [disabled]="loadingSelectedDocument || saving || !canEdit() || !selected.paReferenceType" />
           </label>
           <label>
             Numero voce
-            <input [(ngModel)]="selected.paItemNumber" name="paItemNumber" maxlength="20" [disabled]="!canEdit() || !selected.paReferenceType" />
+            <input [(ngModel)]="selected.paItemNumber" name="paItemNumber" maxlength="20" [disabled]="loadingSelectedDocument || saving || !canEdit() || !selected.paReferenceType" />
           </label>
           <label>
             Commessa / convenzione
-            <input [(ngModel)]="selected.paConventionCode" name="paConventionCode" maxlength="100" [disabled]="!canEdit() || !selected.paReferenceType" />
+            <input [(ngModel)]="selected.paConventionCode" name="paConventionCode" maxlength="100" [disabled]="loadingSelectedDocument || saving || !canEdit() || !selected.paReferenceType" />
           </label>
           <label [class.live-invalid]="!!invoiceFieldError('paCup')">
             CUP
-            <input [(ngModel)]="selected.paCup" name="paCup" maxlength="15" [disabled]="!canEdit() || !selected.paReferenceType" />
+            <input [(ngModel)]="selected.paCup" name="paCup" maxlength="15" [disabled]="loadingSelectedDocument || saving || !canEdit() || !selected.paReferenceType" />
             <small class="field-error" *ngIf="invoiceFieldError('paCup')">{{ invoiceFieldError('paCup') }}</small>
           </label>
           <label [class.live-invalid]="!!invoiceFieldError('paCig')">
             CIG
-            <input [(ngModel)]="selected.paCig" name="paCig" maxlength="15" [disabled]="!canEdit() || !selected.paReferenceType" />
+            <input [(ngModel)]="selected.paCig" name="paCig" maxlength="15" [disabled]="loadingSelectedDocument || saving || !canEdit() || !selected.paReferenceType" />
             <small class="field-error" *ngIf="invoiceFieldError('paCig')">{{ invoiceFieldError('paCig') }}</small>
           </label>
           <p class="wide form-help">Se non servono riferimenti lascia “Nessun riferimento”. Se inserisci CIG, CUP o altri dati, indica anche il numero documento richiesto dal tracciato FatturaPA.</p>
@@ -202,7 +203,7 @@
                 [(ngModel)]="customerQuery"
                 name="customerQuery"
                 [placeholder]="partySearchPlaceholder()"
-                [readonly]="!canEdit()"
+                [readonly]="saving || !canEdit()"
                 (focus)="openCustomerPicker()"
                 (input)="openCustomerPicker()"
                 (blur)="closeCustomerPickerSoon()"
@@ -232,7 +233,7 @@
           </p>
           <label *ngIf="!isSelfInvoice()">
             Tipo anagrafica
-            <select [(ngModel)]="selected.customerRecipientType" name="customerRecipientType" [disabled]="!canEdit()" (ngModelChange)="onCustomerRecipientTypeChange()">
+            <select [(ngModel)]="selected.customerRecipientType" name="customerRecipientType" [disabled]="loadingSelectedDocument || saving || !canEdit()" (ngModelChange)="onCustomerRecipientTypeChange()">
               <option value="business">Azienda privata</option>
               <option value="pa">Pubblica amministrazione</option>
               <option value="private">Privato</option>
@@ -240,59 +241,59 @@
           </label>
           <label [class.live-invalid]="!!invoiceFieldError('customerName')">
             {{ selected.customerRecipientType === 'private' ? 'Nome e cognome' : 'Ragione sociale' }}
-            <input [(ngModel)]="selected.customerName" name="customerName" [readonly]="!canEdit()" />
+            <input [(ngModel)]="selected.customerName" name="customerName" [readonly]="saving || !canEdit()" />
             <small class="field-error" *ngIf="invoiceFieldError('customerName')">{{ invoiceFieldError('customerName') }}</small>
           </label>
           <label *ngIf="selected.customerRecipientType !== 'private'" [class.live-invalid]="!!invoiceFieldError('customerVatNumber')">
             Partita IVA
-            <input [(ngModel)]="selected.customerVatNumber" name="customerVatNumber" [readonly]="!canEdit()" (ngModelChange)="onCustomerVatNumberChange()" />
+            <input [(ngModel)]="selected.customerVatNumber" name="customerVatNumber" [readonly]="saving || !canEdit()" (ngModelChange)="onCustomerVatNumberChange()" />
             <small class="field-error" *ngIf="invoiceFieldError('customerVatNumber')">{{ invoiceFieldError('customerVatNumber') }}</small>
           </label>
           <label [class.live-invalid]="!!invoiceFieldError('customerFiscalCode')">
             Codice fiscale{{ selected.customerRecipientType === 'private' ? ' *' : '' }}
-            <input [(ngModel)]="selected.customerFiscalCode" name="customerFiscalCode" [readonly]="!canEdit()" />
+            <input [(ngModel)]="selected.customerFiscalCode" name="customerFiscalCode" [readonly]="saving || !canEdit()" />
             <small class="field-error" *ngIf="invoiceFieldError('customerFiscalCode')">{{ invoiceFieldError('customerFiscalCode') }}</small>
           </label>
           <label *ngIf="!isSelfInvoice() && selected.customerRecipientType !== 'private'" [class.live-invalid]="!!invoiceFieldError('customerSdiCode')">
             {{ selected.customerRecipientType === 'pa' ? 'Codice ufficio PA' : 'Codice SDI (facoltativo)' }}
-            <input [(ngModel)]="selected.customerSdiCode" name="customerSdiCode" [attr.maxlength]="selected.customerRecipientType === 'pa' ? 6 : 7" [readonly]="!canEdit()" />
+            <input [(ngModel)]="selected.customerSdiCode" name="customerSdiCode" [attr.maxlength]="selected.customerRecipientType === 'pa' ? 6 : 7" [readonly]="saving || !canEdit()" />
             <small *ngIf="selected.customerRecipientType === 'business'">Se vuoto, viene usato automaticamente 0000000</small>
             <small *ngIf="selected.customerRecipientType === 'pa'">Codice univoco dell'ufficio destinatario, 6 caratteri</small>
             <small class="field-error" *ngIf="invoiceFieldError('customerSdiCode')">{{ invoiceFieldError('customerSdiCode') }}</small>
           </label>
           <label *ngIf="!isSelfInvoice()" [class.live-invalid]="!!invoiceFieldError('customerPec')">
             PEC (facoltativa)
-            <input type="email" [(ngModel)]="selected.customerPec" name="customerPec" [readonly]="!canEdit()" />
+            <input type="email" [(ngModel)]="selected.customerPec" name="customerPec" [readonly]="saving || !canEdit()" />
             <small class="field-error" *ngIf="invoiceFieldError('customerPec')">{{ invoiceFieldError('customerPec') }}</small>
           </label>
           <label [class.live-invalid]="!!invoiceFieldError('customerEmail')">
             Email
-            <input type="email" [(ngModel)]="selected.customerEmail" name="customerEmail" [readonly]="!canEdit()" />
+            <input type="email" [(ngModel)]="selected.customerEmail" name="customerEmail" [readonly]="saving || !canEdit()" />
             <small class="field-error" *ngIf="invoiceFieldError('customerEmail')">{{ invoiceFieldError('customerEmail') }}</small>
           </label>
           <label [class.live-invalid]="!!invoiceFieldError('customerAddress')">
             Indirizzo
-            <input [(ngModel)]="selected.customerAddress" name="customerAddress" [readonly]="!canEdit()" />
+            <input [(ngModel)]="selected.customerAddress" name="customerAddress" [readonly]="saving || !canEdit()" />
             <small class="field-error" *ngIf="invoiceFieldError('customerAddress')">{{ invoiceFieldError('customerAddress') }}</small>
           </label>
           <label [class.live-invalid]="!!invoiceFieldError('customerCity')">
             Comune
-            <input [(ngModel)]="selected.customerCity" [provinceCity]="selected.customerCity" [(mvItalianProvince)]="selected.customerProvince" [provinceCountry]="selected.customerCountry" name="customerCity" [readonly]="!canEdit()" />
+            <input [(ngModel)]="selected.customerCity" [provinceCity]="selected.customerCity" [(mvItalianProvince)]="selected.customerProvince" [provinceCountry]="selected.customerCountry" name="customerCity" [readonly]="saving || !canEdit()" />
             <small class="field-error" *ngIf="invoiceFieldError('customerCity')">{{ invoiceFieldError('customerCity') }}</small>
           </label>
           <label [class.live-invalid]="!!invoiceFieldError('customerProvince')">
             Provincia
-            <input [(ngModel)]="selected.customerProvince" name="customerProvince" [readonly]="!canEdit()" />
+            <input [(ngModel)]="selected.customerProvince" name="customerProvince" [readonly]="saving || !canEdit()" />
             <small class="field-error" *ngIf="invoiceFieldError('customerProvince')">{{ invoiceFieldError('customerProvince') }}</small>
           </label>
           <label [class.live-invalid]="!!invoiceFieldError('customerZip')">
             CAP
-            <input [(ngModel)]="selected.customerZip" name="customerZip" [readonly]="!canEdit()" />
+            <input [(ngModel)]="selected.customerZip" name="customerZip" [readonly]="saving || !canEdit()" />
             <small class="field-error" *ngIf="invoiceFieldError('customerZip')">{{ invoiceFieldError('customerZip') }}</small>
           </label>
           <label [class.live-invalid]="!!invoiceFieldError('customerCountry')">
             Nazione
-            <input [(ngModel)]="selected.customerCountry" name="customerCountry" maxlength="2" [readonly]="!canEdit()" (ngModelChange)="onCustomerCountryChange()" />
+            <input [(ngModel)]="selected.customerCountry" name="customerCountry" maxlength="2" [readonly]="saving || !canEdit()" (ngModelChange)="onCustomerCountryChange()" />
             <small class="field-error" *ngIf="invoiceFieldError('customerCountry')">{{ invoiceFieldError('customerCountry') }}</small>
           </label>
         </div>
@@ -315,27 +316,27 @@
             <span></span>
           </div>
           <div class="line-row" *ngFor="let line of selected.lines; let i = index">
-            <label class="line-field"><span>Codice</span><input [(ngModel)]="line.serviceCode" [name]="'serviceCode' + i" list="invoice-service-codes" [readonly]="!canEdit()" (change)="applyServiceToLine(line)" /></label>
-            <label class="line-field" [class.live-invalid]="!!invoiceLineError(line, 'description')"><span>Descrizione</span><input [(ngModel)]="line.description" [name]="'description' + i" [readonly]="!canEdit()" [title]="invoiceLineError(line, 'description')" /></label>
-            <label class="line-field" [class.live-invalid]="!!invoiceLineError(line, 'quantity')"><span>Quantità</span><input type="number" step="0.000001" [(ngModel)]="line.quantity" [name]="'quantity' + i" [readonly]="!canEdit()" [title]="invoiceLineError(line, 'quantity')" /></label>
-            <label class="line-field"><span>Unità</span><input [(ngModel)]="line.unit" [name]="'unit' + i" [readonly]="!canEdit()" /></label>
-            <label class="line-field"><span>Prezzo</span><input type="number" step="0.000001" [(ngModel)]="line.unitPriceInput" [name]="'unitPriceInput' + i" [readonly]="!canEdit()" (ngModelChange)="syncLinePriceMode(line)" /></label>
-            <label class="line-field"><span>Tipo prezzo</span><select [(ngModel)]="line.priceIncludesVat" [name]="'priceIncludesVat' + i" [disabled]="!canEdit()" (ngModelChange)="syncLinePriceMode(line)">
+            <label class="line-field"><span>Codice</span><input [(ngModel)]="line.serviceCode" [name]="'serviceCode' + i" list="invoice-service-codes" [readonly]="saving || !canEdit()" (change)="applyServiceToLine(line)" /></label>
+            <label class="line-field" [class.live-invalid]="!!invoiceLineError(line, 'description')"><span>Descrizione</span><input [(ngModel)]="line.description" [name]="'description' + i" [readonly]="saving || !canEdit()" [title]="invoiceLineError(line, 'description')" /></label>
+            <label class="line-field" [class.live-invalid]="!!invoiceLineError(line, 'quantity')"><span>Quantità</span><input type="number" step="0.000001" [(ngModel)]="line.quantity" [name]="'quantity' + i" [readonly]="saving || !canEdit()" [title]="invoiceLineError(line, 'quantity')" /></label>
+            <label class="line-field"><span>Unità</span><input [(ngModel)]="line.unit" [name]="'unit' + i" [readonly]="saving || !canEdit()" /></label>
+            <label class="line-field"><span>Prezzo</span><input type="number" step="0.000001" [(ngModel)]="line.unitPriceInput" [name]="'unitPriceInput' + i" [readonly]="saving || !canEdit()" (ngModelChange)="syncLinePriceMode(line)" /></label>
+            <label class="line-field"><span>Tipo prezzo</span><select [(ngModel)]="line.priceIncludesVat" [name]="'priceIncludesVat' + i" [disabled]="loadingSelectedDocument || saving || !canEdit()" (ngModelChange)="syncLinePriceMode(line)">
               <option [ngValue]="false">IVA escl.</option>
               <option [ngValue]="true">IVA incl.</option>
             </select></label>
-            <label class="line-field" [class.live-invalid]="!!invoiceLineError(line, 'discount')"><span>Sconto %</span><input type="number" step="0.01" [(ngModel)]="line.discountPercent" [name]="'discount' + i" [readonly]="!canEdit()" [title]="invoiceLineError(line, 'discount')" /></label>
-            <label class="line-field"><span>IVA %</span><input type="number" step="0.01" [(ngModel)]="line.vatRate" [name]="'vat' + i" [readonly]="!canEdit()" (ngModelChange)="onLineVatRateChange(line); syncLinePriceMode(line)" /></label>
-            <label class="line-field" [class.live-invalid]="!!invoiceLineError(line, 'vatNature')"><span>Natura IVA</span><select [(ngModel)]="line.vatNature" [name]="'nature' + i" [disabled]="!canEdit() || +line.vatRate !== 0" (ngModelChange)="onLineVatNatureChange(line)" [title]="invoiceLineError(line, 'vatNature')">
+            <label class="line-field" [class.live-invalid]="!!invoiceLineError(line, 'discount')"><span>Sconto %</span><input type="number" step="0.01" [(ngModel)]="line.discountPercent" [name]="'discount' + i" [readonly]="saving || !canEdit()" [title]="invoiceLineError(line, 'discount')" /></label>
+            <label class="line-field"><span>IVA %</span><input type="number" step="0.01" [(ngModel)]="line.vatRate" [name]="'vat' + i" [readonly]="saving || !canEdit()" (ngModelChange)="onLineVatRateChange(line); syncLinePriceMode(line)" /></label>
+            <label class="line-field" [class.live-invalid]="!!invoiceLineError(line, 'vatNature')"><span>Natura IVA</span><select [(ngModel)]="line.vatNature" [name]="'nature' + i" [disabled]="loadingSelectedDocument || saving || !canEdit() || +line.vatRate !== 0" (ngModelChange)="onLineVatNatureChange(line)" [title]="invoiceLineError(line, 'vatNature')">
               <option *ngFor="let nature of vatNatures" [value]="nature.key">{{ nature.label }}</option>
             </select></label>
-            <label class="line-field" *ngIf="+line.vatRate === 0" [class.live-invalid]="!!invoiceLineError(line, 'vatLegalReference')"><span>Riferimento normativo</span><input [(ngModel)]="line.vatLegalReference" [name]="'vatLegalReference' + i" maxlength="100" [readonly]="!canEdit()" placeholder="Es. Esente art. 10 DPR 633/72" [title]="invoiceLineError(line, 'vatLegalReference')" /></label>
-            <button type="button" class="icon-btn danger" (click)="removeLine(i)" [disabled]="!canEdit()">
+            <label class="line-field" *ngIf="+line.vatRate === 0" [class.live-invalid]="!!invoiceLineError(line, 'vatLegalReference')"><span>Riferimento normativo</span><input [(ngModel)]="line.vatLegalReference" [name]="'vatLegalReference' + i" maxlength="100" [readonly]="saving || !canEdit()" placeholder="Es. Esente art. 10 DPR 633/72" [title]="invoiceLineError(line, 'vatLegalReference')" /></label>
+            <button type="button" class="icon-btn danger" (click)="removeLine(i)" [disabled]="loadingSelectedDocument || saving || !canEdit()">
               <i class="fas fa-trash"></i>
             </button>
           </div>
         </div>
-        <button type="button" class="ghost-btn" (click)="addLine()" [disabled]="!canEdit()">
+        <button type="button" class="ghost-btn" (click)="addLine()" [disabled]="loadingSelectedDocument || saving || !canEdit()">
           <i class="fas fa-plus"></i>
           Riga
         </button>
@@ -344,11 +345,11 @@
         <div class="form-grid">
           <label class="checkbox-field">
             <span>Split payment</span>
-            <input type="checkbox" [(ngModel)]="selected.splitPayment" name="splitPayment" [disabled]="!canEdit()" />
+            <input type="checkbox" [(ngModel)]="selected.splitPayment" name="splitPayment" [disabled]="loadingSelectedDocument || saving || !canEdit()" />
           </label>
           <label>
             Esigibilità IVA
-            <select [(ngModel)]="selected.vatExigibility" name="vatExigibility" [disabled]="!canEdit() || !!selected.splitPayment">
+            <select [(ngModel)]="selected.vatExigibility" name="vatExigibility" [disabled]="loadingSelectedDocument || saving || !canEdit() || !!selected.splitPayment">
               <option value="I">Immediata</option>
               <option value="D">Differita</option>
               <option value="S">Split payment</option>
@@ -356,69 +357,69 @@
           </label>
           <label class="checkbox-field">
             <span>Bollo</span>
-            <input type="checkbox" [(ngModel)]="selected.stampDutyEnabled" name="stampDutyEnabled" [disabled]="!canEdit()" />
+            <input type="checkbox" [(ngModel)]="selected.stampDutyEnabled" name="stampDutyEnabled" [disabled]="loadingSelectedDocument || saving || !canEdit()" />
           </label>
           <label *ngIf="selected.stampDutyEnabled" [class.live-invalid]="!!invoiceFieldError('stampDutyAmount')">
             Importo bollo
-            <input type="number" step="0.01" [(ngModel)]="selected.stampDutyAmount" name="stampDutyAmount" [readonly]="!canEdit()" />
+            <input type="number" step="0.01" [(ngModel)]="selected.stampDutyAmount" name="stampDutyAmount" [readonly]="saving || !canEdit()" />
             <small class="field-error" *ngIf="invoiceFieldError('stampDutyAmount')">{{ invoiceFieldError('stampDutyAmount') }}</small>
           </label>
           <label class="checkbox-field">
             <span>Ritenuta</span>
-            <input type="checkbox" [(ngModel)]="selected.withholdingEnabled" name="withholdingEnabled" [disabled]="!canEdit()" />
+            <input type="checkbox" [(ngModel)]="selected.withholdingEnabled" name="withholdingEnabled" [disabled]="loadingSelectedDocument || saving || !canEdit()" />
           </label>
           <label *ngIf="selected.withholdingEnabled" [class.live-invalid]="!!invoiceFieldError('withholdingType')">
             Tipo ritenuta
-            <input [(ngModel)]="selected.withholdingType" name="withholdingType" [readonly]="!canEdit()" />
+            <input [(ngModel)]="selected.withholdingType" name="withholdingType" [readonly]="saving || !canEdit()" />
             <small class="field-error" *ngIf="invoiceFieldError('withholdingType')">{{ invoiceFieldError('withholdingType') }}</small>
           </label>
           <label *ngIf="selected.withholdingEnabled" [class.live-invalid]="!!invoiceFieldError('withholdingReason')">
             Causale
-            <input [(ngModel)]="selected.withholdingReason" name="withholdingReason" [readonly]="!canEdit()" />
+            <input [(ngModel)]="selected.withholdingReason" name="withholdingReason" [readonly]="saving || !canEdit()" />
             <small class="field-error" *ngIf="invoiceFieldError('withholdingReason')">{{ invoiceFieldError('withholdingReason') }}</small>
           </label>
           <label *ngIf="selected.withholdingEnabled">
             Aliquota ritenuta
-            <input type="number" step="0.01" [(ngModel)]="selected.withholdingRate" name="withholdingRate" [readonly]="!canEdit()" />
+            <input type="number" step="0.01" [(ngModel)]="selected.withholdingRate" name="withholdingRate" [readonly]="saving || !canEdit()" />
           </label>
           <label *ngIf="selected.withholdingEnabled" [class.live-invalid]="!!invoiceFieldError('withholdingAmount')">
             Importo ritenuta
-            <input type="number" step="0.01" [(ngModel)]="selected.withholdingAmount" name="withholdingAmount" [readonly]="!canEdit()" />
+            <input type="number" step="0.01" [(ngModel)]="selected.withholdingAmount" name="withholdingAmount" [readonly]="saving || !canEdit()" />
             <small class="field-error" *ngIf="invoiceFieldError('withholdingAmount')">{{ invoiceFieldError('withholdingAmount') }}</small>
           </label>
           <label class="checkbox-field">
             <span>Cassa previdenziale</span>
-            <input type="checkbox" [(ngModel)]="selected.pensionFundEnabled" name="pensionFundEnabled" [disabled]="!canEdit()" />
+            <input type="checkbox" [(ngModel)]="selected.pensionFundEnabled" name="pensionFundEnabled" [disabled]="loadingSelectedDocument || saving || !canEdit()" />
           </label>
           <label *ngIf="selected.pensionFundEnabled" [class.live-invalid]="!!invoiceFieldError('pensionFundType')">
             Tipo cassa
-            <input [(ngModel)]="selected.pensionFundType" name="pensionFundType" [readonly]="!canEdit()" />
+            <input [(ngModel)]="selected.pensionFundType" name="pensionFundType" [readonly]="saving || !canEdit()" />
             <small class="field-error" *ngIf="invoiceFieldError('pensionFundType')">{{ invoiceFieldError('pensionFundType') }}</small>
           </label>
           <label *ngIf="selected.pensionFundEnabled" [class.live-invalid]="!!invoiceFieldError('pensionFundRate')">
             Aliquota cassa
-            <input type="number" step="0.01" [(ngModel)]="selected.pensionFundRate" name="pensionFundRate" [readonly]="!canEdit()" />
+            <input type="number" step="0.01" [(ngModel)]="selected.pensionFundRate" name="pensionFundRate" [readonly]="saving || !canEdit()" />
             <small class="field-error" *ngIf="invoiceFieldError('pensionFundRate')">{{ invoiceFieldError('pensionFundRate') }}</small>
           </label>
           <label *ngIf="selected.pensionFundEnabled" [class.live-invalid]="!!invoiceFieldError('pensionFundAmount')">
             Importo cassa
-            <input type="number" step="0.01" [(ngModel)]="selected.pensionFundAmount" name="pensionFundAmount" [readonly]="!canEdit()" />
+            <input type="number" step="0.01" [(ngModel)]="selected.pensionFundAmount" name="pensionFundAmount" [readonly]="saving || !canEdit()" />
             <small class="field-error" *ngIf="invoiceFieldError('pensionFundAmount')">{{ invoiceFieldError('pensionFundAmount') }}</small>
           </label>
           <label *ngIf="selected.pensionFundEnabled">
             IVA cassa
-            <input type="number" step="0.01" [(ngModel)]="selected.pensionFundVatRate" name="pensionFundVatRate" [readonly]="!canEdit()" (ngModelChange)="onPensionFundVatRateChange()" />
+            <input type="number" step="0.01" [(ngModel)]="selected.pensionFundVatRate" name="pensionFundVatRate" [readonly]="saving || !canEdit()" (ngModelChange)="onPensionFundVatRateChange()" />
           </label>
           <label *ngIf="selected.pensionFundEnabled" [class.live-invalid]="!!invoiceFieldError('pensionFundVatNature')">
             Natura IVA cassa
-            <select [(ngModel)]="selected.pensionFundVatNature" name="pensionFundVatNature" [disabled]="!canEdit() || +(selected.pensionFundVatRate || 0) !== 0">
+            <select [(ngModel)]="selected.pensionFundVatNature" name="pensionFundVatNature" [disabled]="loadingSelectedDocument || saving || !canEdit() || +(selected.pensionFundVatRate || 0) !== 0">
               <option *ngFor="let nature of vatNatures" [value]="nature.key">{{ nature.label }}</option>
             </select>
             <small class="field-error" *ngIf="invoiceFieldError('pensionFundVatNature')">{{ invoiceFieldError('pensionFundVatNature') }}</small>
           </label>
           <label *ngIf="selected.pensionFundEnabled && +(selected.pensionFundVatRate || 0) === 0" [class.live-invalid]="!!invoiceFieldError('pensionFundLegalReference')">
             Riferimento normativo cassa
-            <input [(ngModel)]="selected.pensionFundLegalReference" name="pensionFundLegalReference" maxlength="100" [readonly]="!canEdit()" />
+            <input [(ngModel)]="selected.pensionFundLegalReference" name="pensionFundLegalReference" maxlength="100" [readonly]="saving || !canEdit()" />
             <small class="field-error" *ngIf="invoiceFieldError('pensionFundLegalReference')">{{ invoiceFieldError('pensionFundLegalReference') }}</small>
           </label>
         </div>
@@ -426,32 +427,32 @@
         <div class="form-grid">
           <label>
             Termine pagamento
-            <select [(ngModel)]="selected.paymentTermId" name="paymentTermId" [disabled]="!canEdit()" (change)="applyPaymentTerm()">
+            <select [(ngModel)]="selected.paymentTermId" name="paymentTermId" [disabled]="loadingSelectedDocument || saving || !canEdit()" (change)="applyPaymentTerm()">
               <option [ngValue]="null">Manuale</option>
               <option *ngFor="let term of activePaymentTerms()" [ngValue]="term.id">{{ term.name }}</option>
             </select>
           </label>
           <label>
             Banca
-            <select [(ngModel)]="selected.bankAccountId" name="bankAccountId" [disabled]="!canEdit()" (change)="applyBankAccount()">
+            <select [(ngModel)]="selected.bankAccountId" name="bankAccountId" [disabled]="loadingSelectedDocument || saving || !canEdit()" (change)="applyBankAccount()">
               <option [ngValue]="null">Nessuna</option>
               <option *ngFor="let account of activeBankAccounts()" [ngValue]="account.id">{{ account.bankName }} - {{ account.iban }}</option>
             </select>
           </label>
           <label>
             Metodo pagamento
-            <select [(ngModel)]="selected.paymentMethod" name="paymentMethod" [disabled]="!canEdit()">
+            <select [(ngModel)]="selected.paymentMethod" name="paymentMethod" [disabled]="loadingSelectedDocument || saving || !canEdit()">
               <option *ngFor="let item of paymentMethods" [value]="item.key">{{ item.label }}</option>
             </select>
           </label>
           <label [class.live-invalid]="!!invoiceFieldError('paymentIban')">
             IBAN
-            <input [(ngModel)]="selected.paymentIban" name="paymentIban" [readonly]="!canEdit()" />
+            <input [(ngModel)]="selected.paymentIban" name="paymentIban" [readonly]="saving || !canEdit()" />
             <small class="field-error" *ngIf="invoiceFieldError('paymentIban')">{{ invoiceFieldError('paymentIban') }}</small>
           </label>
           <label class="wide">
             Note
-            <textarea rows="3" [(ngModel)]="selected.notes" name="notes" [readonly]="!canEdit()"></textarea>
+            <textarea rows="3" [(ngModel)]="selected.notes" name="notes" [readonly]="saving || !canEdit()"></textarea>
           </label>
         </div>
 
@@ -468,50 +469,50 @@
               <span class="action-group__label">Principali</span>
               <label class="action-email-field">
                 Email di invio
-                <input type="email" [(ngModel)]="sendEmailRecipient" name="sendEmailRecipient" placeholder="cliente@azienda.it" [disabled]="saving" />
+                <input type="email" [(ngModel)]="sendEmailRecipient" name="sendEmailRecipient" placeholder="cliente@azienda.it" [disabled]="loadingSelectedDocument || saving" />
               </label>
               <div class="action-group__buttons">
-                <button type="submit" class="primary-btn draft-save-button" [class.draft-save-button--confirmed]="!!draftSaveConfirmation" [disabled]="!canManage || saving || !canEdit() || invoiceHasLiveErrors()" [title]="invoiceHasLiveErrors() ? 'Correggi i campi evidenziati in rosso' : ''">
+                <button type="submit" class="primary-btn draft-save-button" [class.draft-save-button--confirmed]="!!draftSaveConfirmation" [disabled]="loadingSelectedDocument || !canManage || saving || !canEdit() || invoiceHasLiveErrors()" [title]="invoiceHasLiveErrors() ? 'Correggi i campi evidenziati in rosso' : ''">
                   <i class="fas" [ngClass]="saving ? 'fa-spinner fa-spin' : (draftSaveConfirmation ? 'fa-check' : 'fa-save')"></i>
                   {{ saving ? 'Salvataggio...' : (draftSaveConfirmation ? 'Bozza salvata' : 'Salva bozza') }}
                 </button>
                 <span class="draft-save-confirmation" *ngIf="draftSaveConfirmation" role="status" aria-live="polite">
                   <i class="fas fa-check-circle"></i>{{ draftSaveConfirmation }}
                 </span>
-                <button type="button" class="primary-btn action-primary-wide" (click)="saveValidateSend()" [disabled]="!canTransmitInvoice() || saving || invoiceHasLiveErrors() || isProforma(selected) || (selected.id && !canSendElectronic())">Invia SDI + email</button>
-                <button type="button" class="ghost-btn" (click)="downloadPdf()" [disabled]="saving || !selected.id">PDF</button>
+                <button type="button" class="primary-btn action-primary-wide" (click)="saveValidateSend()" [disabled]="loadingSelectedDocument || !canTransmitInvoice() || saving || invoiceHasLiveErrors() || isProforma(selected) || (selected.id && !canSendElectronic())">Invia SDI + email</button>
+                <button type="button" class="ghost-btn" (click)="downloadPdf()" [disabled]="loadingSelectedDocument || saving || !selected.id">PDF</button>
               </div>
             </section>
 
             <section class="action-group">
               <span class="action-group__label">Documento</span>
               <div class="action-group__buttons">
-                <button type="button" class="ghost-btn" (click)="createCreditNote()" [disabled]="!canManageCreditNotes || saving || !canCreateCreditNote()">Nota credito</button>
-                <button type="button" class="ghost-btn" (click)="createDebitNote()" [disabled]="!canManage || saving || !selected.id || selected.type === 'TD05' || isProforma(selected)">Nota debito</button>
-                <button type="button" class="ghost-btn" (click)="convertProforma()" [disabled]="!canManage || saving || !selected.id || !isProforma(selected)">Converti proforma</button>
-                <button type="button" class="ghost-btn" (click)="emailInvoice()" [disabled]="!canManage || saving || !selected.id || !sendEmailRecipient">Invia email</button>
+                <button type="button" class="ghost-btn" (click)="createCreditNote()" [disabled]="loadingSelectedDocument || !canManageCreditNotes || saving || !canCreateCreditNote()">Nota credito</button>
+                <button type="button" class="ghost-btn" (click)="createDebitNote()" [disabled]="loadingSelectedDocument || !canManage || saving || !selected.id || selected.type === 'TD05' || isProforma(selected)">Nota debito</button>
+                <button type="button" class="ghost-btn" (click)="convertProforma()" [disabled]="loadingSelectedDocument || !canManage || saving || !selected.id || !isProforma(selected)">Converti proforma</button>
+                <button type="button" class="ghost-btn" (click)="emailInvoice()" [disabled]="loadingSelectedDocument || !canManage || saving || !selected.id || !sendEmailRecipient">Invia email</button>
               </div>
             </section>
 
             <section class="action-group">
               <span class="action-group__label">Pagamenti</span>
               <div class="action-group__buttons">
-                <button type="button" class="ghost-btn" (click)="generateInstallments()" [disabled]="!canManage || saving || !selected.id || isCreditNote(selected)">Genera rate</button>
-                <button type="button" class="ghost-btn" (click)="registerPayment()" [disabled]="!canManage || saving || !selected.id || selected.paymentStatus === 'paid'">{{ isCreditNote(selected) ? 'Registra compensazione' : 'Registra pagamento' }}</button>
-                <button type="button" class="ghost-btn" (click)="markPaid()" [disabled]="!canManage || saving || !selected.id || selected.paymentStatus === 'paid'">{{ isCreditNote(selected) ? 'Segna compensata' : 'Segna saldata' }}</button>
+                <button type="button" class="ghost-btn" (click)="generateInstallments()" [disabled]="loadingSelectedDocument || !canManage || saving || !selected.id || isCreditNote(selected)">Genera rate</button>
+                <button type="button" class="ghost-btn" (click)="registerPayment()" [disabled]="loadingSelectedDocument || !canManage || saving || !selected.id || selected.paymentStatus === 'paid'">{{ isCreditNote(selected) ? 'Registra compensazione' : 'Registra pagamento' }}</button>
+                <button type="button" class="ghost-btn" (click)="markPaid()" [disabled]="loadingSelectedDocument || !canManage || saving || !selected.id || selected.paymentStatus === 'paid'">{{ isCreditNote(selected) ? 'Segna compensata' : 'Segna saldata' }}</button>
               </div>
             </section>
 
             <details appReliableDetails class="action-group action-group--advanced">
               <summary>Avanzate/provider</summary>
               <div class="action-group__buttons">
-                <button type="button" class="ghost-btn" (click)="saveAndValidate()" [disabled]="!canManage || saving || !canEdit() || isProforma(selected)">Salva e valida</button>
-                <button type="button" class="ghost-btn" (click)="issue()" [disabled]="!canIssueInvoice() || saving || !selected.id">Emetti</button>
-                <button type="button" class="ghost-btn" (click)="send()" [disabled]="!canTransmitInvoice() || saving || !canSendElectronic()">Invia provider</button>
-                <button type="button" class="ghost-btn" (click)="validate()" [disabled]="!canManage || saving || !canSendElectronic()">Valida</button>
-                <button type="button" class="ghost-btn" (click)="sync()" [disabled]="!canManage || saving || !selected.id">Aggiorna stato</button>
-                <button type="button" class="ghost-btn" (click)="generateXml()" [disabled]="!canManage || saving || !canSendElectronic()">XML</button>
-                <button type="button" class="ghost-btn danger" (click)="deleteDraft()" [disabled]="!canDeleteDrafts || saving || selected.status !== 'draft'">Elimina</button>
+                <button type="button" class="ghost-btn" (click)="saveAndValidate()" [disabled]="loadingSelectedDocument || !canManage || saving || !canEdit() || isProforma(selected)">Salva e valida</button>
+                <button type="button" class="ghost-btn" (click)="issue()" [disabled]="loadingSelectedDocument || !canIssueInvoice() || saving || !selected.id">Emetti</button>
+                <button type="button" class="ghost-btn" (click)="send()" [disabled]="loadingSelectedDocument || !canTransmitInvoice() || saving || !canSendElectronic()">Invia provider</button>
+                <button type="button" class="ghost-btn" (click)="validate()" [disabled]="loadingSelectedDocument || !canManage || saving || !canSendElectronic()">Valida</button>
+                <button type="button" class="ghost-btn" (click)="sync()" [disabled]="loadingSelectedDocument || !canManage || saving || !selected.id">Aggiorna stato</button>
+                <button type="button" class="ghost-btn" (click)="generateXml()" [disabled]="loadingSelectedDocument || !canManage || saving || !canSendElectronic()">XML</button>
+                <button type="button" class="ghost-btn danger" (click)="deleteDraft()" [disabled]="loadingSelectedDocument || !canDeleteDrafts || saving || selected.status !== 'draft'">Elimina</button>
               </div>
             </details>
           </div>
@@ -520,7 +521,7 @@
 
       <section class="technical-panels">
         <article>
-          <h2>Eventi</h2>
+          <h2>Eventi</h2><p *ngIf="eventsError" role="alert">{{eventsError}}</p>
           <div class="event" *ngFor="let event of events">
             <strong>{{ event.eventType }}</strong>
             <span>{{ event.status || '-' }} · {{ event.direction }} · {{ event.receivedAt | date:'short':'':'it-IT' }}</span>
@@ -534,7 +535,7 @@
             <strong>{{ payment.amount | currency:'EUR':'symbol':'1.2-2':'it-IT' }}</strong>
             <span>{{ payment.paymentDate | date:'dd/MM/yyyy' }} · {{ payment.method || '-' }}</span>
             <small>{{ payment.reference || payment.notes || '-' }}</small>
-            <button type="button" class="icon-btn danger" (click)="deletePayment(payment)" [disabled]="!canManage || saving">
+            <button type="button" class="icon-btn danger" (click)="deletePayment(payment)" [disabled]="loadingSelectedDocument || !canManage || saving">
               <i class="fas fa-trash"></i>
             </button>
           </div>
@@ -557,8 +558,8 @@
             <span>{{ installmentStatusLabel(installment.status) }}</span>
           </div>
           <div class="actions" *ngIf="selected.installments?.length">
-            <button type="button" class="ghost-btn" (click)="saveInstallments()" [disabled]="!canManage || saving">Salva rate</button>
-            <button type="button" class="ghost-btn danger" (click)="deleteInstallments()" [disabled]="!canManage || saving">Elimina rate</button>
+            <button type="button" class="ghost-btn" (click)="saveInstallments()" [disabled]="loadingSelectedDocument || !canManage || saving">Salva rate</button>
+            <button type="button" class="ghost-btn danger" (click)="deleteInstallments()" [disabled]="loadingSelectedDocument || !canManage || saving">Elimina rate</button>
           </div>
           <p class="empty" *ngIf="!selected.installments?.length">Nessun piano rate</p>
         </article>
@@ -951,13 +952,13 @@
             <span>Totale <b>{{ ddtTotals().total | currency:'EUR':'symbol':'1.2-2':'it-IT' }}</b></span>
           </div>
           <div class="actions">
-            <button type="submit" class="primary-btn" [disabled]="!canManage || saving || selectedDdt.status !== 'draft'">Salva DDT</button>
-            <button type="button" class="ghost-btn" (click)="issueDdt()" [disabled]="!canManage || saving || !selectedDdt.id || selectedDdt.status !== 'draft'">Emetti DDT</button>
-            <button type="button" class="primary-btn" (click)="createInvoiceFromDdt()" [disabled]="!canManage || saving || (selectedDdtIds.length === 0 && (!selectedDdt.id || selectedDdt.status !== 'issued'))">Fattura differita {{ selectedDdtIds.length ? '(' + selectedDdtIds.length + ')' : '' }}</button>
-            <button type="button" class="ghost-btn" (click)="downloadDdtPdf()" [disabled]="saving || !selectedDdt.id">PDF DDT</button>
-            <button type="button" class="ghost-btn" (click)="emailDdt()" [disabled]="!canManage || saving || !selectedDdt.id">Email DDT</button>
-            <button type="button" class="ghost-btn danger" (click)="deleteDdt()" [disabled]="!canDeleteDrafts || saving || !selectedDdt.id || selectedDdt.status !== 'draft'">Elimina DDT</button>
-            <button type="button" class="ghost-btn danger" (click)="cancelDdt()" *ngIf="selectedDdt.status === 'issued'" [disabled]="!canManage || saving">Annulla DDT</button>
+            <button type="submit" class="primary-btn" [disabled]="loadingSelectedDocument || !canManage || saving || selectedDdt.status !== 'draft'">Salva DDT</button>
+            <button type="button" class="ghost-btn" (click)="issueDdt()" [disabled]="loadingSelectedDocument || !canManage || saving || !selectedDdt.id || selectedDdt.status !== 'draft'">Emetti DDT</button>
+            <button type="button" class="primary-btn" (click)="createInvoiceFromDdt()" [disabled]="loadingSelectedDocument || !canManage || saving || (selectedDdtIds.length === 0 && (!selectedDdt.id || selectedDdt.status !== 'issued'))">Fattura differita {{ selectedDdtIds.length ? '(' + selectedDdtIds.length + ')' : '' }}</button>
+            <button type="button" class="ghost-btn" (click)="downloadDdtPdf()" [disabled]="loadingSelectedDocument || saving || !selectedDdt.id">PDF DDT</button>
+            <button type="button" class="ghost-btn" (click)="emailDdt()" [disabled]="loadingSelectedDocument || !canManage || saving || !selectedDdt.id">Email DDT</button>
+            <button type="button" class="ghost-btn danger" (click)="deleteDdt()" [disabled]="loadingSelectedDocument || !canDeleteDrafts || saving || !selectedDdt.id || selectedDdt.status !== 'draft'">Elimina DDT</button>
+            <button type="button" class="ghost-btn danger" (click)="cancelDdt()" *ngIf="selectedDdt.status === 'issued'" [disabled]="loadingSelectedDocument || !canManage || saving">Annulla DDT</button>
           </div>
         </footer>
       </form>
@@ -1089,14 +1090,31 @@
           </label>
         </div>
         <div class="actions">
-          <button type="submit" class="primary-btn" [disabled]="!canManage || saving">Salva fornitore</button>
-          <button type="button" class="ghost-btn danger" (click)="deleteSupplier()" [disabled]="!canManage || saving || !selectedSupplier.id">Elimina fornitore</button>
+          <button type="submit" class="primary-btn" [disabled]="loadingSelectedDocument || !canManage || saving">Salva fornitore</button>
+          <button type="button" class="ghost-btn danger" (click)="deleteSupplier()" [disabled]="loadingSelectedDocument || !canManage || saving || !selectedSupplier.id">Elimina fornitore</button>
         </div>
       </form>
     </article>
   </section>
 
   <section class="settings-panel" *ngIf="activeView === 'settings'">
+    <article class="ops-panel">
+      <header class="ddt-header"><div><p class="eyebrow">Documenti cliente</p><h2>Archiviazione automatica dei PDF</h2></div></header>
+      <p *ngIf="!customerDocumentSettings.available">Per usare l’archiviazione automatica abilita anche Documenti clienti in MVControl.</p>
+      <form *ngIf="customerDocumentSettings.available" class="settings-form" (ngSubmit)="saveCustomerDocumentSettings()">
+        <label>Quando salvare il PDF
+          <select name="invoiceCustomerDocumentMode" [(ngModel)]="customerDocumentSettings.mode" [disabled]="!invoiceSettingsLoaded || !canManageInvoiceSettings || savingCustomerDocuments">
+            <option value="sent">Solo dopo l’invio allo SDI</option>
+            <option value="all">Anche al salvataggio della bozza</option>
+            <option value="off">Archiviazione automatica disattivata</option>
+          </select>
+        </label>
+        <p>I PDF vengono salvati nei documenti del cliente collegato, in cartelle come <strong>Fatture anno 2026</strong>, in base all’anno della fattura. Le modifiche aggiornano il PDF; eliminando una bozza viene rimossa anche la sua copia.</p>
+        <p>La visibilità nell’area clienti segue le regole di condivisione dei documenti. Se includi le bozze, anche queste possono risultare visibili. Proforma, fatture passive e documenti senza cliente collegato sono esclusi.</p>
+        <p>Disattivando l’archiviazione i PDF già presenti restano nei documenti. Il recupero delle fatture esistenti avviene automaticamente.</p>
+        <button type="submit" class="primary-btn" [disabled]="!invoiceSettingsLoaded || !canManageInvoiceSettings || savingCustomerDocuments">{{ savingCustomerDocuments ? 'Salvataggio…' : 'Salva archiviazione PDF' }}</button>
+      </form>
+    </article>
     <article class="ops-panel">
       <header class="ddt-header"><div><p class="eyebrow">Numerazione</p><h2>Serie dei documenti</h2></div></header>
       <p>Richiama una serie mentre compili la fattura. Le nuove serie vengono aggiunte automaticamente quando salvi un documento. La serie vuota indica la numerazione ordinaria.</p>
@@ -1105,22 +1123,22 @@
           <label>Codice serie<input [(ngModel)]="item.code" [name]="'seriesCode' + i" maxlength="19" [readonly]="!canManageInvoiceSettings || savingSeries" /></label>
           <label>Descrizione<input [(ngModel)]="item.label" [name]="'seriesLabel' + i" maxlength="120" [readonly]="!canManageInvoiceSettings || savingSeries" /></label>
         </div>
-        <button type="button" class="secondary-btn" (click)="addSeries()" [disabled]="!canManageInvoiceSettings || savingSeries">Aggiungi serie</button>
+        <button type="button" class="secondary-btn" (click)="addSeries()" [disabled]="loadingSelectedDocument || !canManageInvoiceSettings || savingSeries">Aggiungi serie</button>
         <h3>Serie predefinita per tipo documento</h3>
         <div class="form-grid">
           <label *ngFor="let type of documentTypes">{{ type.label }}
-            <select [ngModel]="seriesForType(type.key)" (ngModelChange)="seriesCatalog.defaults[type.key] = $event" [name]="'defaultSeries' + type.key" [disabled]="!canManageInvoiceSettings || savingSeries || type.key === 'PF'">
+            <select [ngModel]="seriesForType(type.key)" (ngModelChange)="seriesCatalog.defaults[type.key] = $event" [name]="'defaultSeries' + type.key" [disabled]="loadingSelectedDocument || !canManageInvoiceSettings || savingSeries || type.key === 'PF'">
               <option *ngFor="let item of seriesCatalog.series" [value]="item.code">{{ item.label }}{{ item.code ? ' (' + item.code + ')' : '' }}</option>
             </select>
           </label>
         </div>
-        <button type="submit" class="primary-btn" [disabled]="!canManageInvoiceSettings || savingSeries">{{ savingSeries ? 'Salvataggio…' : 'Salva serie' }}</button>
+        <button type="submit" class="primary-btn" [disabled]="loadingSelectedDocument || !canManageInvoiceSettings || savingSeries">{{ savingSeries ? 'Salvataggio…' : 'Salva serie' }}</button>
       </form>
     </article>
     <article class="ops-panel">
       <header class="ddt-header"><div><p class="eyebrow">Invio SdI</p><h2>Promemoria fatture non inviate</h2></div></header>
       <form class="settings-form unsent-reminders-form" (ngSubmit)="saveUnsentSdiReminders()">
-        <label class="checkbox-field"><input type="checkbox" name="unsentReminderEnabled" [(ngModel)]="unsentReminderEnabled" [disabled]="!canManageInvoiceSettings || savingUnsentReminders" /> Attiva i promemoria email</label>
+        <label class="checkbox-field"><input type="checkbox" name="unsentReminderEnabled" [(ngModel)]="unsentReminderEnabled" [disabled]="loadingSelectedDocument || !canManageInvoiceSettings || savingUnsentReminders" /> Attiva i promemoria email</label>
         <label>Destinatari email
           <textarea name="unsentReminderEmails" [(ngModel)]="unsentReminderEmails" rows="3" placeholder="amministrazione@azienda.it&#10;responsabile@azienda.it" [readonly]="!canManageInvoiceSettings || savingUnsentReminders"></textarea>
           <small>Un indirizzo per riga, oppure separati da virgole. Ogni destinatario riceverà il promemoria.</small>
@@ -1131,7 +1149,7 @@
         </label>
         <p>I promemoria partono dal mittente email globale usato per le credenziali. Il controllo avviene ogni ora e si interrompe quando la fattura risulta inviata. Le proforma sono escluse.</p>
         <p>Il conteggio parte dalla data riportata sulla fattura, anche per le bozze già salvate. Se più giorni di promemoria sono già trascorsi, viene recuperato soltanto l’ultimo.</p>
-        <button type="submit" class="primary-btn" [disabled]="!canManageInvoiceSettings || savingUnsentReminders">{{ savingUnsentReminders ? 'Salvataggio…' : 'Salva promemoria' }}</button>
+        <button type="submit" class="primary-btn" [disabled]="loadingSelectedDocument || !canManageInvoiceSettings || savingUnsentReminders">{{ savingUnsentReminders ? 'Salvataggio…' : 'Salva promemoria' }}</button>
       </form>
     </article>
     <article class="ops-panel invoice-health" *ngIf="operationalHealth">
@@ -1209,8 +1227,8 @@
             </label>
           </div>
           <div class="actions">
-            <button type="submit" class="primary-btn" [disabled]="!canManageInvoiceSettings || saving">Salva termine</button>
-            <button type="button" class="ghost-btn danger" (click)="deletePaymentTerm()" [disabled]="!canManageInvoiceSettings || saving || !selectedPaymentTerm.id">Disattiva</button>
+            <button type="submit" class="primary-btn" [disabled]="loadingSelectedDocument || !canManageInvoiceSettings || saving">Salva termine</button>
+            <button type="button" class="ghost-btn danger" (click)="deletePaymentTerm()" [disabled]="loadingSelectedDocument || !canManageInvoiceSettings || saving || !selectedPaymentTerm.id">Disattiva</button>
           </div>
         </form>
       </div>
@@ -1260,8 +1278,8 @@
             </label>
           </div>
           <div class="actions">
-            <button type="submit" class="primary-btn" [disabled]="!canManageInvoiceSettings || saving">Salva banca</button>
-            <button type="button" class="ghost-btn danger" (click)="deleteBankAccount()" [disabled]="!canManageInvoiceSettings || saving || !selectedBankAccount.id">Disattiva</button>
+            <button type="submit" class="primary-btn" [disabled]="loadingSelectedDocument || !canManageInvoiceSettings || saving">Salva banca</button>
+            <button type="button" class="ghost-btn danger" (click)="deleteBankAccount()" [disabled]="loadingSelectedDocument || !canManageInvoiceSettings || saving || !selectedBankAccount.id">Disattiva</button>
           </div>
         </form>
       </div>
@@ -1328,8 +1346,8 @@
             </label>
           </div>
           <div class="actions">
-            <button type="submit" class="primary-btn" [disabled]="!canManageInvoiceSettings || saving">Salva servizio</button>
-            <button type="button" class="ghost-btn danger" (click)="deleteServiceItem()" [disabled]="!canManageInvoiceSettings || saving || !selectedServiceItem.id">Disattiva</button>
+            <button type="submit" class="primary-btn" [disabled]="loadingSelectedDocument || !canManageInvoiceSettings || saving">Salva servizio</button>
+            <button type="button" class="ghost-btn danger" (click)="deleteServiceItem()" [disabled]="loadingSelectedDocument || !canManageInvoiceSettings || saving || !selectedServiceItem.id">Disattiva</button>
           </div>
         </form>
       </div>
@@ -1430,7 +1448,7 @@
           </div>
           <div class="actions">
             <button [disabled]="!canManageInvoiceSettings" type="button" class="ghost-btn" (click)="addCustomerVatProfile()">Aggiungi profilo IVA</button>
-            <button type="submit" class="primary-btn" [disabled]="!canManageInvoiceSettings || saving">Salva generazione</button>
+            <button type="submit" class="primary-btn" [disabled]="loadingSelectedDocument || !canManageInvoiceSettings || saving">Salva generazione</button>
           </div>
         </form>
       </div>

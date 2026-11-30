@@ -3,6 +3,7 @@ import { Component, OnInit } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { GlobalService } from '../../service/global.service';
 import { Router } from '@angular/router';
+import { isOfflinePending } from '../../offline/offline.service';
 
 @Component({
   selector: 'app-riepilogo-ore-clienti',
@@ -44,6 +45,8 @@ export class RiepilogoOreClientiComponent implements OnInit {
   clientiSelezionati = new Set<string>();
   errorMessage = '';
   savingCells = new Set<string>();
+  saveNotice = '';
+  private savingCellCounts = new Map<string, number>();
 
   // Per tracciare quali dettagli sono espansi
   espanso: Set<string> = new Set();
@@ -223,7 +226,13 @@ async caricaDati(silent = false): Promise<void | boolean> {
       .toFixed(2);
     cliente.manualDays = Array.from(new Set([...(cliente.manualDays || []), giornoIdx + 1]));
     const key = `${cliente.numeroCliente}:${giornoIdx}`;
+    this.savingCellCounts.set(key, (this.savingCellCounts.get(key) || 0) + 1);
     this.savingCells.add(key);
+    const finished = () => {
+      const remaining = (this.savingCellCounts.get(key) || 1) - 1;
+      if (remaining) this.savingCellCounts.set(key, remaining);
+      else { this.savingCellCounts.delete(key); this.savingCells.delete(key); }
+    };
     this.http.post(`${this.globalService.url}admin/attendance/saveMonthlyCustomerCell`, {
       numeroCliente: cliente.numeroCliente,
       giorno: giornoIdx + 1,
@@ -231,9 +240,10 @@ async caricaDati(silent = false): Promise<void | boolean> {
       anno: this.annoSelezionato,
       ore: hours,
     }).subscribe({
-      next: () => { this.savingCells.delete(key); this.errorMessage = ''; },
+      next: () => { finished(); this.errorMessage = ''; this.saveNotice = ''; },
       error: (error) => {
-        this.savingCells.delete(key);
+        finished();
+        if (isOfflinePending(error)) { this.saveNotice = 'Modifica conservata sul dispositivo per la sincronizzazione automatica.'; return; }
         this.errorMessage = error?.error?.error || 'Errore durante il salvataggio delle ore.';
       },
     });

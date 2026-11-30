@@ -30,7 +30,9 @@
   </section>
 
   <p *ngIf="saveMessage" role="status">{{ saveMessage }}</p>
-  <form #form="ngForm" class="quote-form">
+  <p *ngIf="isLoading" role="status">Caricamento preventivo…</p>
+  <div *ngIf="loadError" class="alert alert-warning" role="alert">{{loadError}} <button type="button" class="btn btn-outline-primary" (click)="retryQuoteLoad()">Riprova caricamento</button></div>
+  <form *ngIf="!isLoading && !loadError" #form="ngForm" class="quote-form">
     <app-billing-address-link scope="quote" [record]="$any(quoteModelService)" (selectionChange)="onBillingAddressChoice()"></app-billing-address-link>
 
     <div

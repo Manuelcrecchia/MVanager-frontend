@@ -12,6 +12,7 @@ export interface DocumentExplorerEntry {
   modifiedAt?: string;
   detail?: string;
   locked?: boolean;
+  renameLocked?: boolean;
   customerVisibility?: CustomerDocumentVisibility;
   data: any;
 }
@@ -56,6 +57,8 @@ export class DocumentExplorerComponent implements OnChanges {
   @Input() allowDelete = false;
   @Input() managedFolder = false;
   @Input() uploading = false;
+  @Input() busy = false;
+  get operationBusy(): boolean { return this.uploading || this.busy; }
   @Input() loading = false;
   @Input() allowPrint = true;
   @Input() allowRename = false;
@@ -122,14 +125,14 @@ export class DocumentExplorerComponent implements OnChanges {
     return value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().trim();
   }
   trackEntry(_index: number, entry: DocumentExplorerEntry): string { return entry.id; }
-  goTo(path: string): void { this.navigate.emit(path); }
+  goTo(path: string): void { if (!this.operationBusy) this.navigate.emit(path); }
   goUp(): void { this.goTo(this.path.split('/').slice(0, -1).join('/')); }
   select(entry: DocumentExplorerEntry): void { this.selectedId = entry.id; }
   perform(type: DocumentExplorerAction['type'], entry = this.selected): void {
-    if (!entry) return;
+    if (!entry || this.operationBusy) return;
     if (['share-customer', 'hide-customer', 'inherit-customer'].includes(type) && !this.allowCustomerSharing) return;
     if (type === 'delete' && (!this.allowDelete || entry.locked)) return;
-    if (type === 'rename' && (!this.writable || !this.allowRename || entry.locked)) return;
+    if (type === 'rename' && (!this.writable || !this.allowRename || entry.locked || entry.renameLocked)) return;
     if (type === 'email' && !this.allowEmail) return;
     if (type === 'print' && !this.allowPrint) return;
     this.action.emit({ type, entry });
@@ -146,6 +149,7 @@ export class DocumentExplorerComponent implements OnChanges {
   showContext(event: MouseEvent, entry: DocumentExplorerEntry | null): void {
     event.preventDefault();
     event.stopPropagation();
+    if (this.operationBusy) return;
     this.contextTrigger.closeMenu();
     this.contextEntry = entry;
     this.selectedId = entry?.id || '';
@@ -159,7 +163,7 @@ export class DocumentExplorerComponent implements OnChanges {
     this.select(entry);
   }
   beginFolder(): void {
-    if (!this.writable || this.uploading) return;
+    if (!this.writable || this.operationBusy) return;
     this.creatingFolder = true;
     this.folderName = '';
     setTimeout(() => this.folderNameInput?.nativeElement.focus());
@@ -169,7 +173,7 @@ export class DocumentExplorerComponent implements OnChanges {
     return !!name && name !== '.' && name !== '..' && !/[\\/\x00-\x1f]/.test(name) && !this.entries.some(entry => entry.kind === 'folder' && this.normalize(entry.name) === this.normalize(name));
   }
   submitFolder(): void {
-    if (!this.validFolderName || !this.writable) return;
+    if (!this.validFolderName || !this.writable || this.operationBusy) return;
     this.createFolder.emit(this.folderName.trim());
     this.cancelFolder();
   }
@@ -180,17 +184,17 @@ export class DocumentExplorerComponent implements OnChanges {
     input.value = '';
   }
   private emitFiles(files: File[]): void {
-    if (this.writable && !this.uploading && files.length) this.upload.emit(files);
+    if (this.writable && !this.operationBusy && files.length) this.upload.emit(files);
   }
   dragEnter(event: DragEvent): void {
     event.preventDefault();
-    if (!this.writable || this.uploading || !event.dataTransfer?.types.includes('Files')) return;
+    if (!this.writable || this.operationBusy || !event.dataTransfer?.types.includes('Files')) return;
     this.dragDepth++;
     this.dragging = true;
   }
   dragOver(event: DragEvent): void {
     event.preventDefault();
-    if (event.dataTransfer) event.dataTransfer.dropEffect = this.writable && !this.uploading ? 'copy' : 'none';
+    if (event.dataTransfer) event.dataTransfer.dropEffect = this.writable && !this.operationBusy ? 'copy' : 'none';
   }
   dragLeave(event: DragEvent): void {
     event.preventDefault();

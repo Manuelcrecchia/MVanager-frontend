@@ -153,7 +153,19 @@
               class="customer-actions mv-record-actions"
             >
               <div class="customer-actions-inner mv-record-actions__inner">
-                <button type="button" class="btn btn-outline-primary" *ngIf="!consultation&&globalService.hasTenantFeature('customerTickets')&&globalService.hasPermission('CUSTOMER_TICKETS_VIEW')&&!customer.anonymizedAt" (click)="openTickets(customer)">Ticket <span *ngIf="ticketCounts[customer.numeroCliente]" class="badge bg-danger">{{ticketCounts[customer.numeroCliente]}}</span></button>
+                <button
+                  type="button"
+                  *ngIf="!consultation && globalService.hasTenantFeature('customerTickets') && globalService.hasPermission('CUSTOMER_TICKETS_VIEW') && !customer.anonymizedAt"
+                  mat-raised-button
+                  class="mv-record-action mv-record-action--email action-with-tooltip mv-note-badge-anchor"
+                  (click)="openTickets(customer)"
+                  title="Apri i ticket del cliente"
+                  [attr.aria-label]="'Ticket cliente' + (ticketCounts[customer.numeroCliente] ? ': ' + ticketCounts[customer.numeroCliente] + ' da leggere' : '')"
+                  data-tooltip="Ticket cliente"
+                >
+                  <mat-icon>confirmation_number</mat-icon>
+                  <span *ngIf="ticketCounts[customer.numeroCliente] as unread" class="mv-note-unread-badge" aria-hidden="true">{{ unread > 99 ? '99+' : unread }}</span>
+                </button>
                 <ng-container *ngIf="!consultation">
                   <button
                     type="button"

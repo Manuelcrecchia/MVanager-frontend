@@ -7,6 +7,11 @@
   <div class="container customer-tag-content">
 
   <div class="card p-4 shadow-sm">
+    <div *ngIf="tagCode" class="mb-4">
+      <label for="customer-nfc-code" class="form-label fw-bold">Codice da scrivere sul tag NFC</label>
+      <input id="customer-nfc-code" class="form-control mb-2" type="text" [value]="tagCode" readonly aria-describedby="customer-nfc-help" />
+      <p id="customer-nfc-help" class="mb-0">Per i nuovi tag usa il codice completo, incluso l’anno. I tag numerici già programmati continuano a identificare il cliente originale.</p>
+    </div>
     <label class="form-label fw-bold">Posizione Tag</label>
     <textarea
       class="form-control mb-3"
