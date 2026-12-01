@@ -1,4 +1,6 @@
 export type NumberedEntity = 'customer' | 'quote';
+const progressiveCollator = new Intl.Collator('it', { numeric: true });
+const labelCollator = new Intl.Collator('it', { numeric: true, sensitivity: 'base' });
 export function numberCatalogStorage(): Pick<Storage,'getItem'|'setItem'> | undefined {
   try {return typeof localStorage === 'undefined' ? undefined : localStorage;} catch {return undefined;}
 }
@@ -8,8 +10,8 @@ export function businessDate(now = new Date()): string {
 }
 export function compareBusinessNumbers(left: string, right: string): number {
   const a = String(left).match(/^(\d+)\/(\d{4})$/), b = String(right).match(/^(\d+)\/(\d{4})$/);
-  if (a && b) return Number(a[2]) - Number(b[2]) || a[1].localeCompare(b[1], 'it', {numeric:true});
-  return String(left).localeCompare(String(right), 'it', {numeric:true, sensitivity:'base'});
+  if (a && b) return Number(a[2]) - Number(b[2]) || progressiveCollator.compare(a[1], b[1]);
+  return labelCollator.compare(String(left), String(right));
 }
 export class EntityNumberCatalog {
   private numbers = new Map<string, string>();

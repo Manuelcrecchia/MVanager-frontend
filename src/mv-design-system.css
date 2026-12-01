@@ -1259,3 +1259,8 @@ label:not(.btn) {
     width: 100%;
   }
 }
+
+/* Personal notification importance; text labels remain available in settings/tooltips. */
+.mv-badge-priority.mv-priority-low{background:#187b3c!important;color:#fff!important;border-color:#187b3c!important}
+.mv-badge-priority.mv-priority-medium{background:#facc15!important;color:#302600!important;border-color:#b98d00!important}
+.mv-badge-priority.mv-priority-high{background:#c62828!important;color:#fff!important;border-color:#c62828!important}

@@ -12,12 +12,35 @@ import { inferRecipientTypeFromTaxIds, resolveCustomerTaxIdentifiers } from '../
 import { SocketService } from '../../service/soket.service';
 import { AdminListState, AdminListStateService } from '../admin-list-state.service';
 
+const customerNameCollator = new Intl.Collator('it', { numeric: true, sensitivity: 'base' });
+
 @Component({
   selector: 'app-list-customer',
   templateUrl: './list-customer.component.html',
   styleUrl: './list-customer.component.css',
 })
 export class ListCustomerComponent {
+  page = 1;
+  readonly pageSize = 100;
+  totalCustomers = 0;
+  filteredCustomers = 0;
+  listLoading = false;
+  private pagedList = false;
+  private directoryRequest?: Subscription;
+  private directoryRequestId = 0;
+  private searchTimer?: ReturnType<typeof setTimeout>;
+  private workplaceRequest?: Subscription;
+  get customerPageCount(): number { return Math.max(1, Math.ceil(this.customerResultCount / this.pageSize)); }
+  get visibleCustomers(): any[] { return this.pagedList ? this.customersFrEnd : this.customersFrEnd.slice((this.page-1)*this.pageSize,this.page*this.pageSize); }
+  get customerResultCount(): number { return this.pagedList ? this.filteredCustomers : this.customersFrEnd.length; }
+  get customerTotalCount(): number { return this.pagedList ? this.totalCustomers : this.customers.length; }
+  changeCustomerPage(delta: number): void { this.page = Math.max(1, Math.min(this.customerPageCount, this.page + delta)); if(this.pagedList)this.getCustomers(true, false); }
+  onCustomerSearchChange(): void {
+    if (!this.pagedList && !this.listLoading) { this.page=1; this.applyCustomerSearch(); return; }
+    clearTimeout(this.searchTimer); this.directoryRequest?.unsubscribe(); this.directoryRequestId++;
+    this.customersFrEnd = []; this.listLoading = true;
+    this.searchTimer = setTimeout(() => this.applyCustomerSearch(), 200);
+  }
   ticketCounts:Record<string,number>={};
   loadTicketCounts():void{if(this.consultation||!this.globalService.hasTenantFeature('customerTickets')||!this.globalService.hasPermission('CUSTOMER_TICKETS_VIEW')){this.ticketCounts={};return;}
     const token=this.globalService.token;this.http.get<{customers:Record<string,number>}>(this.globalService.url+'admin/customer-portal/tickets/summary',{headers:this.globalService.headers}).subscribe({next:value=>{if(token===this.globalService.token)this.ticketCounts=value.customers||{};},error:()=>{}});}
@@ -27,11 +50,13 @@ export class ListCustomerComponent {
   get workplaceIssueCount(): number { return Object.keys(this.workplaceIssues).length; }
   loadWorkplaceIssues(): void {
     if (this.consultation || !this.globalService.hasTenantFeature('stamping')) return;
-    this.http.get<{issues: ListCustomerComponent['workplaceIssues']}>(this.globalService.url + 'customers/workplace-issues').subscribe({
+    this.workplaceRequest?.unsubscribe();
+    this.workplaceRequest = this.http.get<{issues: ListCustomerComponent['workplaceIssues']}>(this.globalService.url + 'customers/workplace-issues').subscribe({
       next: value => {
         this.workplaceIssues = value.issues || {};
+        const wasFiltering = this.onlyWorkplaceIssues;
         if (!this.workplaceIssueCount) this.onlyWorkplaceIssues = false;
-        this.applyCustomerSearch();
+        if (!this.pagedList || wasFiltering) this.applyCustomerSearch();
       }, error: () => {},
     });
   }
@@ -96,11 +121,13 @@ export class ListCustomerComponent {
       customerSort: this.customerSort,
       showArchived: this.showArchived,
       openCustomers: new Set(this.openCustomers),
+      page: this.page,
     }), filters => {
       this.customerSearch = filters.customerSearch;
       this.customerSort = filters.customerSort;
       this.showArchived = filters.showArchived;
       this.openCustomers = new Set(filters.openCustomers);
+      this.page = filters.page || 1;
     }, !this.archiveReminderCustomerId);
     this.getCustomers();this.loadTicketCounts();
     if (this.consultation) return;
@@ -119,6 +146,8 @@ export class ListCustomerComponent {
   }
 
   ngOnDestroy(): void {
+    clearTimeout(this.searchTimer); this.directoryRequest?.unsubscribe(); this.directoryRequestId++;
+    this.workplaceRequest?.unsubscribe();
     this.customerRealtimeSubscription?.unsubscribe();
     this.listState?.disconnect();
   }
@@ -184,26 +213,39 @@ export class ListCustomerComponent {
       });
   }
 
-  getCustomers(silent = false): void {
-    const url = this.globalService.url + `customers/getAll${this.showArchived ? '?includeArchived=true' : ''}`;
-    this.http
+  getCustomers(silent = false, updateIssues = true): void {
+    clearTimeout(this.searchTimer); this.directoryRequest?.unsubscribe();
+    const requestId = ++this.directoryRequestId, token = this.globalService.token;
+    const params = new URLSearchParams({page:String(this.page),pageSize:String(this.pageSize),search:this.customerSearch,sort:this.customerSort});
+    if (this.showArchived) params.set('includeArchived','true');
+    if (this.onlyWorkplaceIssues && !this.showArchived) params.set('workplaceIssues','true');
+    const url = this.globalService.url + 'customers/getAll?' + params;
+    this.listLoading = true;
+    if(this.pagedList)this.customersFrEnd=[];
+    this.directoryRequest = this.http
       .get(url, {
         headers: this.globalService.headers,
         responseType: 'text',
       })
       .subscribe({
         next: (response) => {
+          if(requestId !== this.directoryRequestId || token !== this.globalService.token) return;
+          this.listLoading = false;
           try {
             const data = JSON.parse(response);
-            this.customers = Array.isArray(data) ? data : [];
-            this.loadWorkplaceIssues();
-            this.applyCustomerSearch();
+            this.pagedList = !Array.isArray(data) && Array.isArray(data?.items);
+            this.customers = this.pagedList ? data.items : Array.isArray(data) ? data : [];
+            if(this.pagedList){this.totalCustomers=data.total;this.filteredCustomers=data.filteredTotal;this.page=data.page;this.customersFrEnd=this.customers;}
+            else this.applyCustomerSearch();
+            if(updateIssues) this.loadWorkplaceIssues();
             this.listState?.restoreScroll();
           } catch (err) {
             console.error('Errore nel parse JSON dei clienti:', err);
           }
         },
         error: (err) => {
+          if(requestId !== this.directoryRequestId) return;
+          this.listLoading = false;
           console.error('Errore nel recupero clienti:', err);
           if (!silent) alert('Errore durante il caricamento dei clienti');
         },
@@ -211,6 +253,7 @@ export class ListCustomerComponent {
   }
 
   toggleShowArchived(): void {
+    this.page = 1;
     this.showArchived = !this.showArchived;
     if (!this.showArchived && this.archiveReminderCustomerId) {
       this.archiveReminderCustomerId = '';
@@ -254,6 +297,7 @@ export class ListCustomerComponent {
   }
 
   applyCustomerSearch(): void {
+    if(this.pagedList || this.listLoading){this.page=1;this.getCustomers(true,false);return;}
     const q = this.normalize(this.customerSearch);
     const filtered = q
       ? this.customers.filter((customer) =>
@@ -280,7 +324,7 @@ export class ListCustomerComponent {
       const rightName = String(this.getCustomerDisplayName(right) || '').trim();
       if (!leftName && rightName) return 1;
       if (leftName && !rightName) return -1;
-      return leftName.localeCompare(rightName, 'it', { numeric: true, sensitivity: 'base' }) || compareNumbers(left, right);
+      return customerNameCollator.compare(leftName, rightName) || compareNumbers(left, right);
     });
   }
 
@@ -432,19 +476,19 @@ export class ListCustomerComponent {
     if (!this.globalService.hasPermission('CUSTOMERS_ANONYMIZE')) return;
     const label = this.getCustomerDisplayName(customer) || customer.numeroCliente;
     if (!await this.appDialog.confirm(
-      `Anonimizzare definitivamente il cliente "${label}"? Dati personali, note e documenti saranno eliminati e il cliente non potrà più essere riattivato.`,
+      `Pseudonimizzare definitivamente il cliente "${label}"? L’anagrafica sarà sostituita e non potrà essere riattivata. Documenti e storico restano conservati; la loro scadenza si gestisce da Privacy e conservazione.`,
     )) return;
 
     this.http.post<{ numeroCliente: string }>(this.globalService.url + 'customers/anonymize', {
       numeroCliente: customer.numeroCliente,
     }, { headers: this.globalService.headers }).subscribe({
       next: (response) => {
-        alert(`Cliente anonimizzato definitivamente come ${response.numeroCliente}.`);
+        alert(`Anagrafica pseudonimizzata. Documenti e storico restano conservati.`);
         this.getCustomers();
       },
       error: (err) => {
-        console.error('Errore durante l\'anonimizzazione cliente:', err);
-        this.appDialog.showHttpError(err, 'Errore durante l\'anonimizzazione del cliente.');
+        console.error('Errore durante la pseudonimizzazione cliente:', err);
+        this.appDialog.showHttpError(err, 'Errore durante la pseudonimizzazione del cliente.');
       },
     });
   }

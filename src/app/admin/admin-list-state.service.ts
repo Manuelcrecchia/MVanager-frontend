@@ -4,13 +4,14 @@ import { NavigationStart, Router } from '@angular/router';
 import { AuthServiceService } from '../auth-service.service';
 
 interface ListFilters {
-  quotes: { quoteSearch: string; showCompletedQuotes: boolean; openQuotes: Set<string> };
+  quotes: { quoteSearch: string; showCompletedQuotes: boolean; openQuotes: Set<string>; page?: number };
   employees: { employeeSearch: string; showArchived: boolean; openEmployees: Set<number> };
   customers: {
     customerSearch: string;
     showArchived: boolean;
     customerSort: 'alphabetical' | 'numberAsc' | 'numberDesc';
     openCustomers: Set<string>;
+    page?: number;
   };
 }
 

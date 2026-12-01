@@ -1,3 +1,4 @@
+import { BadgePriorityDirective } from '../../shared/badge-priority.directive';
 import { CommonModule } from '@angular/common';
 import { Component, ElementRef, OnDestroy, OnInit, ViewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -19,7 +20,7 @@ function createWorkReference(): string {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
-@Component({ selector: 'app-customer-quality', standalone: true, imports: [CommonModule, FormsModule, RouterModule], templateUrl: './customer-quality.component.html', styleUrls: ['./customer-quality.component.css'] })
+@Component({ selector: 'app-customer-quality', standalone: true, imports: [CommonModule, FormsModule, RouterModule, BadgePriorityDirective], templateUrl: './customer-quality.component.html', styleUrls: ['./customer-quality.component.css'] })
 export class CustomerQualityComponent implements OnInit, OnDestroy {
   readonly realtimeResources = ['work_completion'];
   numeroCliente = '';
@@ -30,6 +31,9 @@ export class CustomerQualityComponent implements OnInit, OnDestroy {
   loading = false; busy = false; error = ''; message = '';
   historyOffset = 0; historyHasMore = false;
   showForm = false;
+  editingControl: {id:number;revision:number;reference:string;config:any} | null = null;
+  savedPhotos: {name:string;originalName:string;url?:string}[] = [];
+  get photoCount(): number { return this.photos.length + this.savedPhotos.length; }
   workSheetAction: WorkSheetAction = 'send';
   onsiteLink = '';
   task: any = null;
@@ -57,12 +61,12 @@ export class CustomerQualityComponent implements OnInit, OnDestroy {
   refreshRealtimeData() { if (!this.showForm && !this.busy) this.load(); }
   get internal() { return this.kind === 'quality_control'; }
   get canManage() { return this.data?.customer?.active !== false && this.global.hasPermission(this.internal ? 'QUALITY_CONTROL_MANAGE' : 'WORK_COMPLETION_MANAGE'); }
-  get category(): any { return this.data?.categories?.find((c: any) => c.key === this.categoryKey); }
+  get category(): any { const category = this.data?.categories?.find((c: any) => c.key === this.categoryKey); return this.editingControl ? {...category,qualityControl:this.editingControl.config} : category; }
   get categories(): any[] { return this.data?.categories || []; }
   get tasks(): any[] { return (this.data?.tasks || []).filter((t: any) => t.kind === this.kind && t.status !== 'completed' && (!this.categoryKey || t.categoryKey === this.categoryKey)); }
   get canOpenCustomerDocs(): boolean { return this.global.hasPermission('CUSTOMER_DOCS_VIEW'); }
   get showHistoryTab(): boolean {
-    return !this.canOpenCustomerDocs || (!this.internal && (this.historyHasMore || this.history.length > 0));
+    return this.internal || !this.canOpenCustomerDocs || (!this.internal && (this.historyHasMore || this.history.length > 0));
   }
   get history(): any[] {
     const entries = this.internal ? this.data?.controls || [] : this.data?.proofs || [];
@@ -155,7 +159,23 @@ export class CustomerQualityComponent implements OnInit, OnDestroy {
     this.setWorkPeriod(task);
     this.inspectedOn = this.today(); this.answers = Object.fromEntries(this.questions.map(q => [q.key, ''])); this.note = ''; this.error = ''; this.message = ''; this.showForm = true; if(!this.internal&&!task&&this.appointmentId)this.selectAppointment();
   }
-  closeForm() { this.showForm = false; this.task = null; this.periodChoice = ''; this.onsiteLink = ''; this.answers = {}; this.clearPhotos(); this.hasSignature = false; }
+  closeForm() { this.editingControl = null; this.showForm = false; this.task = null; this.periodChoice = ''; this.onsiteLink = ''; this.answers = {}; this.clearPhotos(); this.hasSignature = false; }
+  editControl(record: any): void {
+    if (!this.internal || !this.canManage || this.busy) return;
+    this.busy = true; this.error = ''; this.message = '';
+    this.http.get<any>(this.api(`/controls/${record.id}`)).subscribe({next: detail => {
+      this.busy = false;
+      if (String(detail.numeroCliente) !== this.numeroCliente) { this.error = 'Il controllo non appartiene a questo cliente.'; return; }
+      this.closeForm(); this.categoryKey = detail.categoryKey;
+      this.editingControl = {id:detail.id,revision:detail.revision,reference:detail.reference,config:detail.config};
+      this.inspectedOn=detail.inspectedOn;this.workDescription=detail.workDescription;this.answers={...detail.answers};this.note=detail.note || '';this.showForm=true;
+      this.savedPhotos=(detail.photos || []).map((photo:any)=>({name:photo.name,originalName:photo.originalName || photo.name}));
+      for (const photo of this.savedPhotos) this.http.get(this.api(`/controls/${detail.id}/photos/${encodeURIComponent(photo.name)}`),{responseType:'blob'}).subscribe({next:blob=>{if(this.editingControl?.id===detail.id&&this.savedPhotos.includes(photo))photo.url=URL.createObjectURL(blob);},error:()=>{if(this.editingControl?.id===detail.id)this.photoError='Impossibile caricare una foto salvata. La foto verrà comunque conservata se non la rimuovi.';}});
+    },error:error=>this.failed(error)});
+  }
+  removeSavedPhoto(index: number): void {
+    const [photo]=this.savedPhotos.splice(index,1);if(photo?.url)URL.revokeObjectURL(photo.url);this.photoError='';
+  }
   selectWorkSheetCategory(key: string): void {
     this.categoryKey = key;
     this.appointmentId = '';
@@ -244,7 +264,7 @@ export class CustomerQualityComponent implements OnInit, OnDestroy {
     const input = event.target as HTMLInputElement;
     this.photoError = '';
     for (const file of Array.from(input.files || [])) {
-      if (this.photos.length >= this.photoLimit) {
+      if (this.photoCount >= this.photoLimit) {
         this.photoError = `Puoi allegare fino a ${this.photoLimit} foto.`;
         break;
       }
@@ -265,6 +285,8 @@ export class CustomerQualityComponent implements OnInit, OnDestroy {
   private clearPhotos() {
     for (const photo of this.photos) if (photo.url) URL.revokeObjectURL(photo.url);
     this.photos = [];
+    for (const photo of this.savedPhotos) if (photo.url) URL.revokeObjectURL(photo.url);
+    this.savedPhotos = [];
     this.photoError = '';
   }
   pointerDown(event: PointerEvent) {
@@ -282,7 +304,10 @@ export class CustomerQualityComponent implements OnInit, OnDestroy {
     const form=new FormData();for(const [key,value]of Object.entries(this.contextPayload()))if(value!=null)form.append(key,String(value));
     form.append('answers',JSON.stringify(this.answers));form.append('note',this.note);form.append('inspectedOn',this.inspectedOn);form.append('signatureDataUrl',this.canvas!.toDataURL('image/png'));for(const photo of this.photos)form.append('photos',photo.file,photo.file.name);
     this.busy=true;this.error='';
-    this.http.post<any>(this.api('/controls'),form).subscribe({next:result=>{this.busy=false;this.closeForm();this.message=`Controllo ${result.reference} registrato e PDF generato.`;this.tab=this.canOpenCustomerDocs?'tasks':'history';this.load();},error:e=>this.failed(e)});
+    const editing=this.editingControl;
+    if(editing){form.append('expectedRevision',String(editing.revision));form.append('keepPhotos',JSON.stringify(this.savedPhotos.map(photo=>photo.name)));}
+    const request=editing?this.http.put<any>(this.api(`/controls/${editing.id}`),form):this.http.post<any>(this.api('/controls'),form);
+    request.subscribe({next:result=>{this.busy=false;this.closeForm();this.message=editing?`Controllo ${result.reference} modificato e PDF aggiornato.`:`Controllo ${result.reference} registrato e PDF generato.`;this.tab=editing?'history':this.canOpenCustomerDocs?'tasks':'history';this.load();},error:e=>this.failed(e)});
   }
   download(record:any) {
     const url=this.internal?this.api(`/controls/${record.id}/pdf`):this.global.url+`admin/work-completion/proof/${record.id}/pdf`;

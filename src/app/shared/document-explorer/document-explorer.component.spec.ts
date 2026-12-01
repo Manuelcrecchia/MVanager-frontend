@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { OverlayContainer } from '@angular/cdk/overlay';
-import { DocumentExplorerComponent, DocumentExplorerEntry } from './document-explorer.component';
+import { DocumentExplorerComponent, DocumentExplorerEntry, documentFolderEntry } from './document-explorer.component';
 
 describe('DocumentExplorerComponent', () => {
   it('offre la visibilità cliente nel menu contestuale solo a chi può configurarla',()=>{
@@ -64,6 +64,66 @@ describe('DocumentExplorerComponent', () => {
     element.querySelector<HTMLButtonElement>('.item-menu')!.click();
     fixture.detectChanges();
     expect(TestBed.inject(OverlayContainer).getContainerElement().textContent).toContain('Apri');
+  });
+
+  it('apre cartelle e file con un solo tocco, anche con il click compatibile di Safari', () => {
+    const action = spyOn(component.action, 'emit');
+    for (const [index, entry] of [folder, file].entries()) {
+      const button = element.querySelectorAll<HTMLButtonElement>('.entry-main')[index];
+      const pointer = { bubbles: true, cancelable: true, pointerType: 'touch', pointerId: index + 1, clientX: 100, clientY: 100 + index * 80 };
+      button.dispatchEvent(new PointerEvent('pointerdown', pointer));
+      button.dispatchEvent(new PointerEvent('pointerup', pointer));
+      expect(action.calls.mostRecent().args).toEqual([{ type: 'open', entry }]);
+      button.dispatchEvent(new MouseEvent('click', pointer));
+      button.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+      expect(action.calls.count()).toBe(index + 1);
+    }
+  });
+
+  it('supporta i telefoni senza pointerType nel click e il mouse sui dispositivi touch', () => {
+    spyOn(window, 'matchMedia').and.returnValue({ matches: true } as MediaQueryList);
+    const action = spyOn(component.action, 'emit');
+    const button = element.querySelector<HTMLButtonElement>('.entry-main')!;
+    button.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(action).toHaveBeenCalledOnceWith({ type: 'open', entry: folder });
+    action.calls.reset();
+    button.dispatchEvent(new PointerEvent('click', { bubbles: true, pointerType: 'mouse' }));
+    expect(action).not.toHaveBeenCalled();
+    button.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    expect(action).toHaveBeenCalledOnceWith({ type: 'open', entry: folder });
+  });
+
+  it('non apre una cartella mentre il dito sta scorrendo o dopo un gesto annullato', () => {
+    const action = spyOn(component.action, 'emit');
+    const button = element.querySelector<HTMLButtonElement>('.entry-main')!;
+    button.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch', pointerId: 1, clientY: 100 }));
+    button.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerType: 'touch', pointerId: 1, clientY: 150 }));
+    expect(action).not.toHaveBeenCalled();
+    button.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch', pointerId: 2 }));
+    button.dispatchEvent(new PointerEvent('pointercancel', { bubbles: true }));
+    button.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerType: 'touch', pointerId: 2 }));
+    expect(action).not.toHaveBeenCalled();
+  });
+
+  it('mantiene menu e protezione durante le operazioni anche sui dispositivi touch', () => {
+    const action = spyOn(component.action, 'emit');
+    element.querySelector<HTMLButtonElement>('.item-menu')!.click(); fixture.detectChanges();
+    expect(action).not.toHaveBeenCalled();
+    expect(TestBed.inject(OverlayContainer).getContainerElement().textContent).toContain('Apri');
+    fixture.componentRef.setInput('busy', true); fixture.detectChanges();
+    component.clickEntry(folder, new PointerEvent('click', { pointerType: 'touch' }));
+    expect(action).not.toHaveBeenCalled();
+  });
+
+  it('mostra la data del controllo mantenendo il percorso originale per tutte le azioni', () => {
+    const name = 'CQ-20261201-1226EC125F';
+    const entry = documentFolderEntry({ name, displayName: '24/11/2026 - ' + name });
+    fixture.componentRef.setInput('entries', [entry]); fixture.detectChanges();
+    expect(element.querySelector('.entry-label')?.textContent).toContain('24/11/2026');
+    const action = spyOn(component.action, 'emit');
+    component.perform('open', entry);
+    expect(action.calls.mostRecent().args[0]!.entry.data).toBe(name);
+    expect(action.calls.mostRecent().args[0]!.entry.id).toBe('folder:' + name);
   });
 
   it('il clic destro nello spazio vuoto propone Nuova cartella e Carica documenti', () => {

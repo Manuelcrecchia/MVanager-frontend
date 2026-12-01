@@ -77,7 +77,7 @@ describe('EditCustomerComponent', () => {
     const source:any={numeroCliente:'1',reset:()=>{}};
     const http:any={post:jasmine.createSpy('post').and.returnValue(response)};
     const global:any={url:'/api/',headers:{},getMissingRequiredFields:()=>[],userCode:'TEST',applyFieldMappingToPayload:()=>({numeroCliente:'1'})};
-    const popup:any={showError:jasmine.createSpy('showError')};
+    const popup:any={showHttpError:jasmine.createSpy('showHttpError')};
     const component=new EditCustomerComponent(source,http,global,{} as any,{} as any,{} as any,popup);
     spyOn(component as any,'validateAccessHours').and.returnValue(true);
     spyOn(component as any,'getTechnicalAccessPayload').and.returnValue({});

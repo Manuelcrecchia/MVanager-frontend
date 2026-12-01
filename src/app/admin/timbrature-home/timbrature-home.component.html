@@ -10,6 +10,36 @@
   </div>
 
 
+  <section class="card p-3 mb-3" *ngIf="reviews.length || reviewError" aria-label="Timbrature da verificare">
+    <h2>Timbrature da verificare <span class="badge bg-danger">{{ reviews.length }}</span></h2>
+    <p>Questi tentativi hanno superato le 48 ore senza conferma. Il GPS è stato eliminato e non sono conteggiati automaticamente. Verifica la presenza e inserisci, se necessario, la timbratura prima di collegarla.</p>
+    <p class="alert alert-danger" *ngIf="reviewError" role="alert">{{ reviewError }}</p>
+    <button class="btn btn-outline-primary" type="button" (click)="loadReviews()">Aggiorna richieste</button>
+    <article class="border rounded p-3 mt-2" *ngFor="let row of reviews">
+      <strong>Dipendente #{{ row.employeeId }} · {{ row.capturedAt | date:'dd/MM/yyyy HH:mm' }}</strong>
+      <p>{{ row.siteLabel || 'Tag da identificare' }} · {{ row.tagId }}</p>
+      <ng-container *ngIf="global.hasPermission('STAMPING_MANAGE')">
+        <button class="btn btn-outline-primary me-2" type="button" (click)="openManualReview(row)">Verifica e inserisci presenza</button>
+        <button class="btn btn-outline-secondary" type="button" (click)="prepareReview(row)">Concludi verifica</button>
+      </ng-container>
+      <div *ngIf="activeReview?.id === row.id" class="mt-3">
+        <label class="d-block">Timbratura verificata da collegare
+          <select class="form-control" [(ngModel)]="reviewStampId"><option [ngValue]="null">Seleziona dopo la verifica</option><option *ngFor="let stamp of reviewStamps" [ngValue]="stamp.id">#{{stamp.id}} · {{stamp.tipo}} · {{stamp.timestamp | date:'HH:mm:ss'}} · {{stamp.site}}</option></select>
+        </label>
+        <label class="d-block mt-2">Motivazione della verifica<textarea class="form-control" [(ngModel)]="reviewNote" maxlength="2000"></textarea></label>
+        <details class="border rounded p-3 mt-3"><summary>Inserisci una presenza verificata mancante</summary>
+          <p>Controlla prima le presenze già registrate. Questo inserimento crea una timbratura manuale.</p>
+          <label class="d-block">Luogo (ID cliente o sede)<input class="form-control" [(ngModel)]="reviewSite" [readonly]="!!row.customerId"></label>
+          <label class="d-block">Tipo<select class="form-control" [(ngModel)]="reviewKind"><option value="">Scegli entrata o uscita</option><option value="entrata">Entrata</option><option value="uscita">Uscita</option></select></label>
+          <label class="d-block">Data e ora verificate<input class="form-control" type="datetime-local" [(ngModel)]="reviewTime"></label>
+          <button class="btn btn-outline-primary mt-2" type="button" [disabled]="reviewSaving || !reviewKind || !reviewSite.trim() || !reviewNote.trim()" (click)="createReviewStamp()">Inserisci e convalida presenza</button>
+        </details>
+        <button class="btn btn-success mt-2 me-2" type="button" [disabled]="reviewSaving || !reviewStampId || !reviewNote.trim()" (click)="resolveReview('approve')">Convalida e collega</button>
+        <button class="btn btn-outline-danger mt-2" type="button" [disabled]="reviewSaving || !reviewNote.trim()" (click)="resolveReview('reject')">Concludi senza convalidare</button>
+      </div>
+    </article>
+  </section>
+
   <!-- Selettore data -->
   <div class="d-flex justify-content-center align-items-center mb-3 gap-3">
     <button type="button" class="btn btn-outline-secondary" (click)="changeDate(-1)">

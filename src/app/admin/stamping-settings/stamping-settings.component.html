@@ -9,6 +9,8 @@
     <label class="mb-3">Raggio consentito dal luogo di lavoro (metri)
       <input type="number" class="form-control" min="50" max="500" step="1" name="locationRadiusMeters" [(ngModel)]="stampingSettingsForm.locationRadiusMeters" [disabled]="!canManageStampingSettings() || settingsSaving">
     </label>
+    <p>Consigliamo un raggio di 500 metri. Puoi ridurlo fino a 50 metri: coordinate dell’indirizzo o del telefono leggermente spostate possono però far rifiutare una timbratura effettuata sul posto. La precisione GPS viene controllata separatamente e non amplia il raggio.</p>
+    <p class="alert alert-warning" *ngIf="stampingSettingsForm.locationRadiusMeters < 500">Raggio inferiore ai 500 metri consigliati: verifica sul posto che le timbrature siano accettate.</p>
     <p>Il raggio si applica ai tag con controllo GPS attivo. I punti dei clienti sono ricavati dall’indirizzo di lavoro; le coordinate manuali si impostano in Modifica cliente.</p>
     <ng-container *ngIf="isWarehouseMode()">
     <div class="warehouse-settings__head">

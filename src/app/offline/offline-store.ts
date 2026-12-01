@@ -40,6 +40,21 @@ export class OfflineStore {
       r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error);
     });
   }
+  /** Expiry runs in the background without materializing every cached PDF. */
+  async pruneReadCache(cutoff: number): Promise<void> {
+    const db = await this.open();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction('cache', 'readwrite');
+      const cursor = tx.objectStore('cache').openCursor();
+      cursor.onsuccess = () => {
+        const row = cursor.result;
+        if (!row) return;
+        if (!String(row.key).startsWith(COMPLETION_PREFIX) && row.value.savedAt < cutoff) row.delete();
+        row.continue();
+      };
+      tx.oncomplete = () => resolve(); tx.onerror = tx.onabort = () => reject(tx.error);
+    });
+  }
   async getOperation(id: string): Promise<PendingOperation | undefined> {
     return await this.get<PendingOperation>('queue', id) || (await this.get('cache', COMPLETION_PREFIX + id))?.operation;
   }
@@ -48,7 +63,7 @@ export class OfflineStore {
     return new Promise((resolve, reject) => {
       // Read requests and receipts from the same snapshot during cross-tab completion.
       const tx = db.transaction(['queue', 'cache']);
-      const queue = tx.objectStore('queue').getAll(), cache = tx.objectStore('cache').getAll();
+      const queue = tx.objectStore('queue').getAll(), cache = tx.objectStore('cache').getAll(IDBKeyRange.bound(COMPLETION_PREFIX, COMPLETION_PREFIX + '\uffff'));
       tx.oncomplete = () => {
         const ids = new Set(queue.result.map(row => row.id));
         resolve(queue.result.concat(cache.result.filter(entry => entry.id.startsWith(COMPLETION_PREFIX) && !ids.has(entry.operation.id)).map(entry => entry.operation)));
@@ -62,7 +77,7 @@ export class OfflineStore {
     return new Promise((resolve, reject) => {
       const tx = db.transaction(['queue', 'cache', 'drafts'], 'readwrite');
       const queue = tx.objectStore('queue').getAll(), drafts = tx.objectStore('drafts').getAll();
-      const cache = tx.objectStore('cache'), receipts = cache.getAll();
+      const cache = tx.objectStore('cache'), receipts = cache.getAll(IDBKeyRange.bound(COMPLETION_PREFIX, COMPLETION_PREFIX + '\uffff'));
       let ready = 0;
       const prune = () => {
         if (++ready !== 3) return;

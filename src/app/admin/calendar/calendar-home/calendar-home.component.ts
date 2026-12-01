@@ -1763,8 +1763,9 @@ export class CalendarHomeComponent implements OnInit, OnDestroy {
     return true;
   }
 
-  sendInspectionConfirmation(body: any) {
-    this.http.post(this.globalService.url+'appointments/sendInspectionConfirmation', body, {
+  async sendInspectionConfirmation(body: any): Promise<void> {
+    if (!await this.popupService.confirm('Vuoi inviare la mail al cliente?', 'Conferma sopralluogo', { confirmLabel: 'Sì', cancelLabel: 'No' })) return;
+    this.http.post(this.globalService.url+'appointments/sendInspectionConfirmation', { ...body, confirmCustomerEmail: true }, {
       headers: this.globalService.headers, responseType: 'text',
     }).subscribe(res=>{ if(res==='NO'){this.popupService.text="Non è stato possibile inviare la mail di conferma perché non è presente nessuna mail associata al preventivo"; this.popupService.openPopup();} });
   }

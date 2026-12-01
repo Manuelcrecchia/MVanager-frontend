@@ -34,10 +34,10 @@
             <span class="permission-title">
               <span class="permission-id">#{{ request.displayId || (request.employeeId + '/' + request.id) }}</span>
               <span class="permission-name">{{ employeeName(request) }}</span>
-              <span class="badge bg-warning text-dark" *ngIf="request.status === 'in attesa'">In attesa</span>
+              <span class="badge bg-warning text-dark" mvBadgePriority="EMPLOYEE_PERMITS" *ngIf="request.status === 'in attesa'">In attesa</span>
               <span class="badge bg-success" *ngIf="request.status === 'accettato'">Accettato</span>
               <span class="badge bg-danger" *ngIf="request.status === 'rifiutato'">Rifiutato</span>
-              <span class="badge bg-warning text-dark" *ngIf="request.status === 'modificato'">Da confermare</span>
+              <span class="badge bg-warning text-dark" mvBadgePriority="EMPLOYEE_PERMITS" *ngIf="request.status === 'modificato'">Da confermare</span>
             </span>
             <span class="chev" [class.chev--open]="isRequestOpen(request.id)">▾</span>
           </button>

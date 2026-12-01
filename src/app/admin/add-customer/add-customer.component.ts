@@ -1,3 +1,4 @@
+import { decodeListArray } from '../../shared/mapped-list-value';
 import { fillMappedCustomerProvince } from '../../shared/italian-municipalities/mapped-customer-province';
 import { buildMappedFieldRows, MappedFieldRow, trackByMappedFieldRow, isLinkedFieldRow } from '../mapped-field-layout';
 import { HttpClient } from '@angular/common/http';
@@ -260,7 +261,7 @@ export class AddCustomerComponent {
     }
     if (typeof rawValue === 'string' && rawValue.trim()) {
       try {
-        const parsed = JSON.parse(rawValue);
+        const parsed = decodeListArray(rawValue);
         if (Array.isArray(parsed)) {
           return parsed.map((row) => String(row ?? ''));
         }

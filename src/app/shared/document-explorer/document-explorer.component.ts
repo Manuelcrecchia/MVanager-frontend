@@ -3,6 +3,7 @@ import { ChangeDetectorRef, Component, ElementRef, EventEmitter, Input, OnChange
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule, MatMenuTrigger } from '@angular/material/menu';
+import { ReliableTapDirective } from '../reliable-tap.directive';
 
 export interface DocumentExplorerEntry {
   id: string;
@@ -20,6 +21,7 @@ export interface CustomerDocumentVisibility {visible:boolean;source:string;expli
 
 export interface DocumentFolder {
   name: string;
+  displayName?: string;
   createdAt?: string | null;
   size?: number;
   customerVisibility?: CustomerDocumentVisibility;
@@ -29,7 +31,7 @@ export function documentFolderEntry(folder: DocumentFolder): DocumentExplorerEnt
   return {
     id: 'folder:' + folder.name,
     kind: 'folder',
-    name: folder.name,
+    name: folder.displayName || folder.name,
     data: folder.name,
     size: folder.size,
     modifiedAt: folder.createdAt ?? undefined,
@@ -44,7 +46,7 @@ export interface DocumentExplorerAction {
 @Component({
   selector: 'app-document-explorer',
   standalone: true,
-  imports: [CommonModule, FormsModule, MatIconModule, MatMenuModule],
+  imports: [CommonModule, FormsModule, MatIconModule, MatMenuModule, ReliableTapDirective],
   templateUrl: './document-explorer.component.html',
   styleUrls: ['./document-explorer.component.css'],
 })
@@ -82,6 +84,7 @@ export class DocumentExplorerComponent implements OnChanges {
   folderName = '';
   dragging = false;
   private dragDepth = 0;
+  private lastClickWasTouch = false;
   private cacheEntries?: DocumentExplorerEntry[];
   private cacheQuery = '';
   private cacheSort = '';
@@ -128,6 +131,17 @@ export class DocumentExplorerComponent implements OnChanges {
   goTo(path: string): void { if (!this.operationBusy) this.navigate.emit(path); }
   goUp(): void { this.goTo(this.path.split('/').slice(0, -1).join('/')); }
   select(entry: DocumentExplorerEntry): void { this.selectedId = entry.id; }
+  clickEntry(entry: DocumentExplorerEntry, event: Event): void {
+    if (this.operationBusy) return;
+    const pointerType = (event as PointerEvent).pointerType;
+    this.lastClickWasTouch = pointerType === 'touch' || pointerType === 'pen' ||
+      (!pointerType && window.matchMedia('(pointer: coarse)').matches);
+    this.select(entry);
+    if (this.lastClickWasTouch) this.perform('open', entry);
+  }
+  doubleClickEntry(entry: DocumentExplorerEntry): void {
+    if (!this.lastClickWasTouch) this.perform('open', entry);
+  }
   perform(type: DocumentExplorerAction['type'], entry = this.selected): void {
     if (!entry || this.operationBusy) return;
     if (['share-customer', 'hide-customer', 'inherit-customer'].includes(type) && !this.allowCustomerSharing) return;

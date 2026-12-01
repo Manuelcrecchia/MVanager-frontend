@@ -22,6 +22,25 @@ import { AdminListState, AdminListStateService } from '../admin-list-state.servi
   styleUrl: './quotes-home.component.css',
 })
 export class QuotesHomeComponent implements OnDestroy {
+  page = 1;
+  readonly pageSize = 100;
+  filteredQuotesCount = 0;
+  listLoading = false;
+  private totalServerQuotes = 0;
+  private pagedList = false;
+  private directoryRequest?: Subscription;
+  private directoryRequestId = 0;
+  private searchTimer?: ReturnType<typeof setTimeout>;
+  get quotePageCount(): number { return Math.max(1, Math.ceil(this.quoteResultCount / this.pageSize)); }
+  get visibleQuotes(): any[] { return this.pagedList?this.quotesFrEnd:this.quotesFrEnd.slice((this.page-1)*this.pageSize,this.page*this.pageSize); }
+  get quoteResultCount(): number { return this.pagedList ? this.filteredQuotesCount : this.quotesFrEnd.length; }
+  changeQuotePage(delta: number): void { this.page = Math.max(1, Math.min(this.quotePageCount, this.page + delta)); if(this.pagedList)this.loadQuotes(true); }
+  onQuoteSearchChange(): void {
+    if(!this.pagedList && !this.listLoading){this.page=1;this.applyQuoteSearch();return;}
+    clearTimeout(this.searchTimer);this.directoryRequest?.unsubscribe();this.directoryRequestId++;
+    this.quotesFrEnd=[];this.listLoading=true;
+    this.searchTimer=setTimeout(()=>this.applyQuoteSearch(),200);
+  }
 
   readonly realtimeResources = ["quotes"];
   readonly realtimeHandledLocally = true;
@@ -66,7 +85,7 @@ export class QuotesHomeComponent implements OnDestroy {
   }[] = [];
 
   get totalQuotesCount(): number {
-    return this.allQuotes.length;
+    return this.pagedList ? this.totalServerQuotes : this.allQuotes.length;
   }
 
   pdfPrev!: string;
@@ -148,11 +167,14 @@ export class QuotesHomeComponent implements OnDestroy {
       quoteSearch: this.quoteSearch,
       showCompletedQuotes: this.showCompletedQuotes,
       openQuotes: new Set(this.openQuotes),
+      page: this.page,
     }), filters => {
       this.quoteSearch = filters.quoteSearch;
       this.showCompletedQuotes = filters.showCompletedQuotes;
       this.openQuotes = new Set(filters.openQuotes);
+      this.page = filters.page || 1;
     }, !openCompleted);
+    if(!this.listState?.restored && this.route.snapshot.queryParamMap.get('review')==='1')this.quoteSearch=this.route.snapshot.queryParamMap.get('numeroPreventivo')||'';
     this.globalService
       .loadTenantConfig(false, { showError: false })
       .finally(() => this.loadQuotes());
@@ -160,28 +182,38 @@ export class QuotesHomeComponent implements OnDestroy {
   }
 
   ngOnDestroy(): void {
+    clearTimeout(this.searchTimer);this.directoryRequest?.unsubscribe();this.directoryRequestId++;
     this.quoteAcceptanceSubscription?.unsubscribe();
     this.listState?.disconnect();
   }
 
   private loadQuotes(silent = false) {
-    this.http
-      .get<any[]>(this.globalService.url + 'quotes/getAll', {
+    clearTimeout(this.searchTimer);this.directoryRequest?.unsubscribe();
+    const requestId=++this.directoryRequestId,token=this.globalService.token;
+    const params=new URLSearchParams({page:String(this.page),pageSize:String(this.pageSize),search:this.quoteSearch,completed:String(this.showCompletedQuotes)});
+    this.listLoading=true;
+    if(this.pagedList)this.quotesFrEnd=[];
+    this.directoryRequest=this.http
+      .get<any>(this.globalService.url + 'quotes/getAll?' + params, {
         headers: this.globalService.headers,
       })
       .subscribe({
         next: (response) => {
+          if(requestId!==this.directoryRequestId || token!==this.globalService.token)return;
+          this.listLoading=false;
+          this.pagedList=!Array.isArray(response)&&Array.isArray(response?.items);
+          if(this.pagedList){this.page=response.page;this.filteredQuotesCount=response.filteredTotal;this.totalServerQuotes=response.total;this.allQuotes=response.items;this.quotesFrEnd=response.items;}
           const allQuotes = Array.isArray(response) ? response : [];
 
-          const filteredQuotes = allQuotes.filter(
+          const filteredQuotes = this.pagedList ? this.allQuotes : allQuotes.filter(
             (q) => this.isQuoteCompleted(q) === this.showCompletedQuotes,
           );
 
-          this.allQuotes = filteredQuotes.sort((a, b) =>
+          this.allQuotes = this.pagedList ? filteredQuotes : filteredQuotes.sort((a, b) =>
             this.globalService.compareBusinessNumbers(this.globalService.quoteNumber(b), this.globalService.quoteNumber(a)),
           );
 
-          this.applyQuoteSearch();
+          if(!this.pagedList)this.applyQuoteSearch();
 
           const selectedQuote = this.numeroClienteSelezionato;
           if (selectedQuote && this.allQuotes.some((quote) => quote.numeroPreventivo === selectedQuote)) {
@@ -200,6 +232,8 @@ export class QuotesHomeComponent implements OnDestroy {
           this.listState?.restoreScroll();
         },
         error: (err) => {
+          if(requestId!==this.directoryRequestId)return;
+          this.listLoading=false;
           console.error('Errore caricamento preventivi:', err);
           alert('Errore durante il caricamento dei preventivi');
         },
@@ -411,11 +445,13 @@ export class QuotesHomeComponent implements OnDestroy {
   }
 
   toggleShowCompletedQuotes(): void {
+    this.page = 1;
     this.showCompletedQuotes = !this.showCompletedQuotes;
     this.loadQuotes();
   }
 
   applyQuoteSearch(): void {
+    if(this.pagedList || this.listLoading){this.page=1;this.loadQuotes(true);return;}
     const q = this.normalize(this.quoteSearch);
 
     this.quotesFrEnd = q

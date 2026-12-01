@@ -1767,6 +1767,8 @@
             <button class="sidebar-bottom-btn" type="button" *ngIf="canUsePermission('SETTINGS_QUOTES', 'quotes')" (click)="navigateToQuoteSettings()">
               <i class="fas fa-file-invoice-dollar"></i> <span class="sidebar-btn-text">Impostazioni preventivi</span>
             </button>
+            <button class="sidebar-bottom-btn" type="button" *ngIf="global.hasTenantFeature('badgePreferences') && !global.consultationOnly" (click)="navigateToBadgeSettings()"><i class="fas fa-traffic-light"></i> <span class="sidebar-btn-text">Importanza badge</span></button>
+            <button class="sidebar-bottom-btn" type="button" *ngIf="canUsePermission('PRIVACY_RETENTION_VIEW', 'privacyRetention')" (click)="navigateToPrivacyRetention()"><i class="fas fa-user-shield"></i> <span class="sidebar-btn-text">Privacy e conservazione</span></button>
             <button class="sidebar-bottom-btn" type="button" *ngIf="canUsePermission('CUSTOMER_DOCS_DEFAULTS_MANAGE', 'customerPortalDocuments')" (click)="navigateToCustomerDocumentSharingSettings()">
               <i class="fas fa-folder-open"></i> <span class="sidebar-btn-text">Impostazioni documenti condivisi</span>
             </button>
@@ -2045,9 +2047,11 @@
           <button type="button" *ngIf="canUsePermission('VEHICLE_SETTINGS_MANAGE', 'vehicleDeadlines')" (click)="navigateToVehiclesSettings()">Gestione mezzi</button>
           <button type="button" *ngIf="canUsePermission('EQUIPMENT_SETTINGS_MANAGE', 'equipmentDeadlines')" (click)="navigateToEquipmentSettings()">Gestione attrezzature</button>
           <button type="button" *ngIf="canUsePermission('SETTINGS_QUOTES', 'quotes')" (click)="navigateToQuoteSettings()">Impostazioni preventivi</button>
+          <button type="button" *ngIf="canUsePermission('PRIVACY_RETENTION_VIEW', 'privacyRetention')" (click)="navigateToPrivacyRetention()">Privacy e conservazione</button>
           <button type="button" *ngIf="canUsePermission('CUSTOMER_DOCS_DEFAULTS_MANAGE', 'customerPortalDocuments')" (click)="navigateToCustomerDocumentSharingSettings()">Impostazioni documenti condivisi</button>
           <button type="button" *ngIf="canUsePermission('EMAIL_SETTINGS', 'email')" (click)="navigateToEmailSendingSettings()">Impostazioni invio email</button>
           <button type="button" *ngIf="canUsePermission('EMAIL_SETTINGS', 'email')" (click)="navigateToEmailSettings()">Impostazioni email</button>
+          <button type="button" *ngIf="global.hasTenantFeature('badgePreferences') && !global.consultationOnly" (click)="navigateToBadgeSettings()"><i class="fas fa-traffic-light"></i> Importanza badge</button>
           <button type="button" *ngIf="global.forMobile && canUsePermission('NOTIFICATIONS_VIEW', 'notifications')" (click)="navigateToNotificationSettings()">Preferenze notifiche amministratore</button>
           <button type="button" (click)="changeTenant()">Cambia azienda</button>
           <button type="button" class="menu-logout" (click)="back()">Logout</button>
@@ -2172,7 +2176,7 @@
                   <span class="icon"><i [class]="item.category.icon"></i></span>
                   <span class="label">
                     {{ item.category.label }}
-                    <span *ngIf="categoryBadgeCount(item.category) > 0" class="badge bg-danger ms-1">{{ categoryBadgeCount(item.category) }}</span>
+                    <span *ngIf="categoryBadgeCount(item.category) > 0" [ngClass]="categoryBadgeClass(item.category)">{{ categoryBadgeCount(item.category) }}</span>
                   </span>
                   <span class="category-count">{{ visibleHomeButtons(item.category).length }} sezioni</span>
                 </button>

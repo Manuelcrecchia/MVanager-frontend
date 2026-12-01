@@ -26,6 +26,9 @@ describe('QuotesHomeComponent', () => {
     ];
     Object.assign(component as any, {
       numeroClienteSelezionato: '100',
+      page: 1,
+      pageSize: 100,
+      directoryRequestId: 0,
       quoteSearch: 'cliente cercato',
       showCompletedQuotes: false,
       quotesFrEnd: [],
@@ -42,5 +45,6 @@ describe('QuotesHomeComponent', () => {
 
     expect(component.quoteSearch).toBe('cliente cercato');
     expect(component.numeroClienteSelezionato).toBe('100');
+    expect(component.quotesFrEnd.length).toBe(2);
   });
 });

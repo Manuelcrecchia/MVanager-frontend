@@ -1,3 +1,4 @@
+import { decodeListArray } from '../../shared/mapped-list-value';
 import { fillMappedCustomerProvince } from '../../shared/italian-municipalities/mapped-customer-province';
 import { buildMappedFieldRows, MappedFieldRow, trackByMappedFieldRow, isLinkedFieldRow } from '../mapped-field-layout';
 import { Component, HostListener } from '@angular/core';
@@ -423,7 +424,7 @@ export class EditCustomerComponent {
     }
     if (typeof rawValue === 'string' && rawValue.trim()) {
       try {
-        const parsed = JSON.parse(rawValue);
+        const parsed = decodeListArray(rawValue);
         if (Array.isArray(parsed)) {
           return parsed.map((row) => String(row ?? ''));
         }
@@ -655,7 +656,7 @@ export class EditCustomerComponent {
         error: (err) => {
           this.saving = false;
           if (this.destroyed) return;
-          this.popup.showError(this.parseServerError(err));
+          this.popup.showHttpError(err, this.parseServerError(err));
         },
       });
   }

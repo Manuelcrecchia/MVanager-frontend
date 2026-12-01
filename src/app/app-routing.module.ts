@@ -139,6 +139,10 @@ const routes: Routes = [
         data: { permission: 'EMAIL_SETTINGS' },
       },
       {
+        path:'privacyRetention', loadComponent:()=>import('./admin/privacy-retention/privacy-retention.component').then(m=>m.PrivacyRetentionComponent),
+        canActivate:[AuthGuard,AuthLevelGuard], data:{permission:'PRIVACY_RETENTION_VIEW',feature:'privacyRetention'},
+      },
+      {
         path: 'customerDocumentSharingSettings',
         loadComponent: () => import('./admin/customer-document-sharing-settings/customer-document-sharing-settings.component').then(m => m.CustomerDocumentSharingSettingsComponent),
         canActivate: [AuthGuard, AuthLevelGuard],
@@ -149,6 +153,11 @@ const routes: Routes = [
         component: EmailSendingSettingsComponent,
         canActivate: [AuthGuard, AuthLevelGuard],
         data: { permission: 'EMAIL_SETTINGS' },
+      },
+      {
+        path: 'badgeSettings',
+        loadComponent: () => import('./admin/badge-settings/badge-settings.component').then(m => m.BadgeSettingsComponent),
+        canActivate: [AuthGuard, AuthLevelGuard], data: { feature: 'badgePreferences' },
       },
       {
         path: 'notificationSettings',
@@ -583,6 +592,11 @@ const routes: Routes = [
     data: { permission: 'EMAIL_SETTINGS' },
   },
   {
+    path: 'badgeSettings',
+    loadComponent: () => import('./admin/badge-settings/badge-settings.component').then(m => m.BadgeSettingsComponent),
+    canActivate: [AdminShellRedirectGuard, AuthGuard, AuthLevelGuard], data: { feature: 'badgePreferences' },
+  },
+  {
     path: 'notificationSettings',
     component: NotificationSettingsComponent,
     canActivate: [AdminShellRedirectGuard, AuthGuard, AuthLevelGuard],
@@ -680,6 +694,8 @@ const routes: Routes = [
     canActivate: [AdminShellRedirectGuard, AuthGuard, AuthLevelGuard],
     data: { permission: 'CUSTOMER_WAREHOUSE_VIEW' },
   },
+
+  {path:'privacyRetention',loadComponent:()=>import('./admin/privacy-retention/privacy-retention.component').then(m=>m.PrivacyRetentionComponent),canActivate:[AdminShellRedirectGuard,AuthGuard,AuthLevelGuard],data:{permission:'PRIVACY_RETENTION_VIEW',feature:'privacyRetention'}},
 
   {
     path: 'customerDocumentSharingSettings',

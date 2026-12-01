@@ -178,6 +178,23 @@ describe('CustomerQualityComponent', () => {
     expect(popup.choose).not.toHaveBeenCalled();
     expect(component.onsiteLink).toBe(approvalUrl);
   });
+  it('keeps internal controls reachable for editing when customer documents are also available',()=>{
+    const {component}=fixture('quality_control',['QUALITY_CONTROL_MANAGE','CUSTOMER_DOCS_VIEW']);expect(component.showHistoryTab).toBeTrue();
+  });
+  it('opens the saved questionnaire and photos, requires a new signature and updates the same control',()=>{
+    const {component,http}=fixture();
+    const detail={id:18,reference:'CQ-TEST',revision:3,numeroCliente:'C1',categoryKey:'pulizie',inspectedOn:'2026-11-24',workDescription:'Periodo salvato',answers:{legacy:'si'},note:'Nota salvata',config:{title:'Modello storico',noteEnabled:true,questions:[{key:'legacy',label:'Domanda storica',type:'choice',required:true,options:[{value:'si',label:'Sì'}]}]},photos:[{name:'saved.jpg',originalName:'Foto salvata.jpg'}]};
+    http.get.and.callFake((url:string)=>url.endsWith('/controls/18')?of(detail):url.includes('/photos/')?of(new Blob(['image'],{type:'image/jpeg'})):of(structuredClone(component.data)));
+    http.put.and.returnValue(of({id:18,reference:'CQ-TEST',revision:4}));
+    component.editControl({id:18});expect(component.questions[0].key).toBe('legacy');expect(component.answers['legacy']).toBe('si');expect(component.photoCount).toBe(1);expect(component.hasSignature).toBeFalse();
+    component.saveControl();expect(http.put).not.toHaveBeenCalled();expect(component.error).toContain('firma');
+    (component as any).canvas=document.createElement('canvas');component.hasSignature=true;component.note='Nota modificata';component.saveControl();
+    const [url,form]=http.put.calls.mostRecent().args;expect(url).toBe('/admin/customer-quality/controls/18');expect((form as FormData).get('expectedRevision')).toBe('3');expect((form as FormData).get('keepPhotos')).toBe('["saved.jpg"]');expect((form as FormData).get('note')).toBe('Nota modificata');expect(component.tab).toBe('history');expect(component.message).toContain('PDF aggiornato');expect(component.showForm).toBeFalse();
+  });
+  it('does not open editing for a view-only user',()=>{
+    const {component,http}=fixture('quality_control',['QUALITY_CONTROL_VIEW']);http.get.calls.reset();component.editControl({id:18});expect(http.get).not.toHaveBeenCalled();expect(component.showForm).toBeFalse();
+  });
+
 });
 
 describe('PeriodicAssessmentSettingsComponent', () => {

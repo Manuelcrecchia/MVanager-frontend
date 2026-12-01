@@ -2,11 +2,13 @@ import type { StoredBody } from './offline-codec';
 
 // Explicit reads: several legacy APIs use POST for queries.
 export function isOfflineRead(method: string, path: string): boolean {
+  if (path.includes('/customer-email-approvals')) return false;
   if (/\/(login|accept|public|email|auth|offline|users|settings|devices)(\/|$)/i.test(path)) return false;
   if (method === 'POST' && path === '/invoices/events') return true;
   return method === 'GET' || (method === 'POST' && /\/(get[^/]*|list|folders|byDate|search|download[^/]*|preview|export[^/]*|pdf|document|generatePdf|route-matrix|status-report|duplicate-check|candidate-duplicate-check|validate)$/i.test(path));
 }
 export function isProtectedWrite(method: string, path: string): boolean {
+  if (path.includes('/customer-email-approvals')) return false;
   if (!['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) return false;
   // OTPs, passwords, payments, messages and the existing warehouse outbox have
   // separate protocols. Never store credentials or replay external side effects.

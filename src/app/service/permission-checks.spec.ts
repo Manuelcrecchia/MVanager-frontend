@@ -22,6 +22,43 @@ describe('Runtime permission checks', () => {
     expect(check(['QUOTES_VIEW'], { ...catalog, disabledPermissions: ['QUOTES_VIEW'] }, 'QUOTES_VIEW')).toBeFalse();
   });
 
+  it('reuses dependency expansion and invalidates on grant, token and published catalogue changes', () => {
+    const dependencyRead = jasmine.createSpy().and.returnValue({ permissions: ['VIEW'] });
+    const dependencies = Object.defineProperty({}, 'MANAGE', { get: dependencyRead });
+    const subject: any = { permissions: ['MANAGE'], token: 'session-a', tenantConfig: { permissions: {
+      permissions: ['MANAGE', 'VIEW'], permissionDependencies: dependencies,
+    } } };
+    const allowed = (key: string) => GlobalService.prototype.hasPermission.call(subject, key);
+    expect(allowed('VIEW')).toBeTrue();
+    const initialReads = dependencyRead.calls.count();
+    for (let index = 0; index < 12000; index++) expect(allowed('VIEW')).toBeTrue();
+    expect(dependencyRead.calls.count()).toBe(initialReads);
+    // Also cover a caller changing the grants in place, rather than via the setter.
+    subject.permissions[0] = 'VIEW';
+    expect(allowed('MANAGE')).toBeFalse();
+    subject.permissions = ['MANAGE'];
+    expect(allowed('MANAGE')).toBeTrue();
+    subject.token = 'session-b';
+    expect(allowed('VIEW')).toBeTrue();
+    expect(dependencyRead.calls.count()).toBeGreaterThan(initialReads);
+    subject.tenantConfig = { permissions: { permissions: ['MANAGE', 'VIEW'],
+      permissionDependencies: dependencies, disabledPermissions: ['VIEW'] } };
+    expect(allowed('VIEW')).toBeFalse();
+    expect(allowed('MANAGE')).toBeFalse();
+    subject.tenantConfig = { permissions: { permissions: [] } };
+    expect(allowed('VIEW')).toBeFalse();
+  });
+
+  it('keeps transitive prerequisites, legacy replacements and cyclic rejection', () => {
+    const catalog = { permissions: ['EDIT', 'VIEW', 'BASE', 'LOOP'],
+      permissionReplacements: { LEGACY: ['EDIT'] },
+      permissionDependencies: { EDIT: { permissions: ['VIEW'] }, VIEW: { permissions: ['BASE'] }, LOOP: { permissions: ['LOOP'] } } };
+    expect(check(['LEGACY'], catalog, 'BASE')).toBeTrue();
+    expect(check(['LEGACY'], { ...catalog, disabled: ['BASE'] }, 'EDIT')).toBeFalse();
+    expect(check(['LOOP'], catalog, 'LOOP')).toBeFalse();
+    expect(check([], catalog, 'BASE')).toBeFalse();
+  });
+
   it('does not submit writes from read-only invoice, accounting and attendance pages', async () => {
     const readonly: any = { canManage: false, canTransmitInvoice: () => false, canStartMutation: (InvoicesComponent.prototype as any).canStartMutation };
     // No HTTP service is provided: each action must stop before attempting a write.

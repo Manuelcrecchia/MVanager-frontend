@@ -47,7 +47,7 @@
             <span class="employee-id">#{{ emp.id }}</span>
             <span class="employee-name">{{ emp.nome }} {{ emp.cognome }}</span>
             <span class="badge bg-warning text-dark" *ngIf="emp.active === false">Archiviato</span>
-            <span class="badge bg-secondary" *ngIf="emp.anonymizedAt">Anonimizzato</span>
+            <span class="badge bg-secondary" *ngIf="emp.anonymizedAt">Pseudonimizzato</span>
           </span>
         </span>
 
@@ -55,7 +55,7 @@
         </button>
         <span class="employee-quick-actions">
           <button type="button" class="btn btn-sm btn-employee-quick action-with-tooltip" (click)="navigateToEmployeeProfile(emp)" title="Scheda dipendente" aria-label="Scheda dipendente" data-tooltip="Scheda dipendente"><i class="fas fa-id-card"></i></button>
-          <button type="button" class="btn btn-sm btn-employee-quick action-with-tooltip mv-note-badge-anchor" *ngIf="globalService.hasPermission('EMPLOYEE_NOTES_VIEW')" (click)="navigateToEmployeeNotes(emp)" title="Note dipendente" aria-label="Note dipendente" data-tooltip="Note dipendente"><i class="fas fa-note-sticky"></i><span class="mv-note-unread-badge" *ngIf="noteUnread.count('employee', emp.id) as unread">{{ unread > 99 ? '99+' : unread }}</span></button>
+          <button type="button" class="btn btn-sm btn-employee-quick action-with-tooltip mv-note-badge-anchor" *ngIf="globalService.hasPermission('EMPLOYEE_NOTES_VIEW')" (click)="navigateToEmployeeNotes(emp)" title="Note dipendente" aria-label="Note dipendente" data-tooltip="Note dipendente"><i class="fas fa-note-sticky"></i><span class="mv-note-unread-badge" mvBadgePriority="NOTES" *ngIf="noteUnread.count('employee', emp.id) as unread">{{ unread > 99 ? '99+' : unread }}</span></button>
         </span>
       </div>
 
@@ -147,9 +147,9 @@
               class="btn btn-employee-action mv-record-action mv-record-action--danger action-with-tooltip"
               (click)="anonymizeEmployee(emp)"
               [disabled]="isEmployeeBusy(emp.id)"
-              title="Anonimizza definitivamente dipendente"
-              aria-label="Anonimizza dipendente"
-              data-tooltip="Anonimizza dipendente"
+              title="Pseudonimizza definitivamente dipendente"
+              aria-label="Pseudonimizza dipendente"
+              data-tooltip="Pseudonimizza dipendente"
             >
               <i class="fas fa-user-secret" aria-hidden="true"></i>
             </button>

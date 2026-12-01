@@ -1,3 +1,4 @@
+import { BadgePriorityDirective } from '../../shared/badge-priority.directive';
 import {CommonModule} from '@angular/common';
 import {Component,Input,Output,EventEmitter,OnChanges,OnDestroy} from '@angular/core';
 import {FormsModule} from '@angular/forms';
@@ -6,7 +7,7 @@ import {firstValueFrom} from 'rxjs';
 import {operationId} from '../../offline/offline-codec';
 import {downloadFile} from '../../shared/file-download';
 
-@Component({selector:'app-customer-tickets',standalone:true,imports:[CommonModule,FormsModule],
+@Component({selector:'app-customer-tickets',standalone:true,imports:[CommonModule,FormsModule,BadgePriorityDirective],
   template:`<p *ngIf="error" class="alert alert-danger" role="alert">{{error}}</p><p *ngIf="notice" class="alert alert-success" role="status">{{notice}}</p>
     <div class="ticket-toolbar"><button class="btn btn-outline-secondary" type="button" (click)="refresh()" [disabled]="busy||loading">Aggiorna ticket</button>
       <button *ngIf="!admin&&!creating" class="btn btn-primary" type="button" (click)="newTicket()" [disabled]="busy">Apri nuovo ticket</button>
@@ -21,7 +22,7 @@ import {downloadFile} from '../../shared/file-download';
     <div *ngIf="!creating" class="ticket-layout">
       <section aria-label="Elenco ticket" class="ticket-list"><p *ngIf="!loading&&!tickets.length">Nessun ticket presente.</p>
         <button type="button" *ngFor="let item of tickets" class="ticket-list-item" [class.selected]="detail?.id===item.id" (click)="open(item.id)" [disabled]="busy">
-          <span><strong>{{item.code}} · {{item.subject}}</strong><span *ngIf="admin?item.unreadAdmin:item.unreadCustomer" class="badge bg-danger">Nuovo</span></span>
+          <span><strong>{{item.code}} · {{item.subject}}</strong><span *ngIf="admin?item.unreadAdmin:item.unreadCustomer" class="badge bg-danger" [mvBadgePriority]="admin?'CUSTOMER_TICKETS':'GENERAL'">Nuovo</span></span>
           <small>{{label(item.status)}} · {{item.updatedAt|date:'dd/MM/yyyy HH:mm'}}<span *ngIf="admin"> · Cliente {{item.numeroCliente}}</span></small>
         </button>
         <button *ngIf="hasMore" class="btn btn-outline-secondary" type="button" (click)="load(true)" [disabled]="loading||busy">Carica altri ticket</button>

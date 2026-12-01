@@ -22,7 +22,7 @@
       <p *ngIf="!internal && category?.mode === 'recurring' && plan.workNextDueOn">Prossima scadenza il {{plan.workNextDueOn | date:'dd/MM/yyyy'}}.</p>
       <p *ngIf="!internal && category?.mode === 'recurring' && !plan.workNextDueOn && category?.firstDueRule">In attesa della data di inizio del servizio.</p>
       <p *ngIf="!internal && category?.mode === 'recurring' && !plan.workNextDueOn && !category?.firstDueRule">Imposta la regola aziendale in <a routerLink="/homeAdmin/periodic-assessment-settings">Valutazioni periodiche</a>.</p>
-    </div><article class="task-row" *ngFor="let t of tasks"><div><strong>{{label(t.categoryKey)}}</strong><span>Periodo {{t.periodStart | date:'dd/MM/yyyy'}} – {{t.dueOn | date:'dd/MM/yyyy'}}</span><small>Scadenza {{t.dueOn | date:'dd/MM/yyyy'}}</small></div><span class="badge" [class.sent]="t.status==='requested'">{{statusLabel(t.status)}}</span><div class="row-actions" *ngIf="canManage">
+    </div><article class="task-row" *ngFor="let t of tasks"><div><strong>{{label(t.categoryKey)}}</strong><span>Periodo {{t.periodStart | date:'dd/MM/yyyy'}} – {{t.dueOn | date:'dd/MM/yyyy'}}</span><small>Scadenza {{t.dueOn | date:'dd/MM/yyyy'}}</small></div><span class="badge" [mvBadgePriority]="internal?'QUALITY_CONTROL':'WORK_COMPLETION'" [class.sent]="t.status==='requested'">{{statusLabel(t.status)}}</span><div class="row-actions" *ngIf="canManage">
       <button *ngIf="internal" (click)="start(t)">Esegui controllo</button>
       <ng-container *ngIf="!internal">
         <button type="button" (click)="start(t)">Invia al cliente</button>
@@ -85,7 +85,8 @@
     <section class="card form-card" *ngIf="showForm">
       <div class="card-heading">
         <div>
-          <h2>{{ internal ? category?.qualityControl?.title : workSheetTitle }}</h2>
+          <h2>{{ editingControl ? 'Modifica controllo ' + editingControl.reference : internal ? category?.qualityControl?.title : workSheetTitle }}</h2>
+          <p *ngIf="editingControl" class="muted">Le modifiche aggiorneranno il PDF nei documenti del cliente. Firma nuovamente per confermare il contenuto aggiornato.</p>
           <p class="muted" *ngIf="internal && category">{{ label(categoryKey) }}</p>
         </div>
         <button type="button" [disabled]="busy" (click)="closeForm()">Chiudi</button>
@@ -133,21 +134,26 @@
         <h3>Foto del controllo</h3>
         <p class="muted">Facoltative · fino a {{ photoLimit }} foto da {{ photoMaxMb }} MB ciascuna, anche HEIC. Saranno incluse nel PDF.</p>
         <div class="photo-actions">
-          <button type="button" [disabled]="busy || photos.length >= photoLimit" (click)="qualityCamera.click()">Scatta foto</button>
-          <button type="button" [disabled]="busy || photos.length >= photoLimit" (click)="qualityGallery.click()">Allega foto</button>
+          <button type="button" [disabled]="busy || photoCount >= photoLimit" (click)="qualityCamera.click()">Scatta foto</button>
+          <button type="button" [disabled]="busy || photoCount >= photoLimit" (click)="qualityGallery.click()">Allega foto</button>
         </div>
         <input #qualityCamera hidden type="file" accept="image/*" capture="environment" (change)="addPhotos($event)" />
         <input #qualityGallery hidden type="file" accept="image/*,.heic,.heif" multiple (change)="addPhotos($event)" />
-        <small aria-live="polite">{{ photos.length }} / {{ photoLimit }} foto</small>
+        <small aria-live="polite">{{ photoCount }} / {{ photoLimit }} foto</small>
         <p *ngIf="photoError" role="alert" class="notice error">{{ photoError }}</p>
         <div class="photo-list">
+          <figure *ngFor="let photo of savedPhotos; let i = index">
+            <img *ngIf="photo.url" [src]="photo.url" [alt]="photo.originalName" />
+            <figcaption>{{photo.originalName}} · già salvata</figcaption>
+            <button type="button" [disabled]="busy" (click)="removeSavedPhoto(i)" [attr.aria-label]="'Rimuovi ' + photo.originalName">×</button>
+          </figure>
           <figure *ngFor="let photo of photos; let i = index">
             <img *ngIf="photo.url" [src]="photo.url" [alt]="photo.file.name" />
             <figcaption>{{ photo.file.name }}</figcaption>
             <button type="button" [disabled]="busy" (click)="removePhoto(i)" [attr.aria-label]="'Rimuovi ' + photo.file.name">×</button>
           </figure>
         </div>
-      </div><div class="signature"><h3>Firma del responsabile *</h3><p class="muted">La registrazione conserva l’utente collegato, la data e la copia firmata del documento.</p><canvas #signatureCanvas width="900" height="240" aria-label="Disegna la firma del responsabile" (pointerdown)="pointerDown($event)" (pointermove)="pointerMove($event)" (pointerup)="pointerUp()" (pointercancel)="pointerUp()"></canvas><button (click)="clearSignature()">Cancella firma</button></div><p *ngIf="error" role="alert" class="notice error">{{error}}</p><div class="submit"><span>Il PDF firmato sarà salvato nei documenti del cliente.</span><button class="primary" (click)="saveControl()">{{busy?'Generazione PDF…':'Firma e registra controllo'}}</button></div></ng-container>
+      </div><div class="signature"><h3>Firma del responsabile *</h3><p class="muted">La registrazione conserva l’utente collegato, la data e la copia firmata del documento.</p><canvas #signatureCanvas width="900" height="240" aria-label="Disegna la firma del responsabile" (pointerdown)="pointerDown($event)" (pointermove)="pointerMove($event)" (pointerup)="pointerUp()" (pointercancel)="pointerUp()"></canvas><button (click)="clearSignature()">Cancella firma</button></div><p *ngIf="error" role="alert" class="notice error">{{error}}</p><div class="submit"><span>Il PDF firmato sarà salvato nei documenti del cliente.</span><button class="primary" (click)="saveControl()">{{busy?'Generazione PDF…':editingControl?'Firma e salva modifiche':'Firma e registra controllo'}}</button></div></ng-container>
         <div *ngIf="!internal && workSheetContextReady" class="request-actions">
           <p *ngIf="error" role="alert" class="notice error">{{ error }}</p>
           <p *ngIf="workSheetAction === 'onsite'">Passa il dispositivo al cliente. Il cliente compila il foglio e conferma la propria email prima di firmare.</p>
@@ -173,6 +179,7 @@
           <strong>{{internal ? r.reference : label(r.context?.categoryKey)}}</strong>
           <span>{{internal ? r.workDescription : r.context?.workDescription || 'Valutazione del servizio'}}</span>
           <small *ngIf="internal">{{r.inspectedOn | date:'dd/MM/yyyy'}} · {{r.inspectorName}}</small>
+          <small *ngIf="internal && r.updatedAt">Modificato il {{r.updatedAt | date:'dd/MM/yyyy HH:mm'}} da {{r.updatedByName}} · versione {{r.revision}}</small>
           <small *ngIf="!internal">
             Richiesta del {{r.requestedAt | date:'dd/MM/yyyy HH:mm'}}
             <span *ngIf="r.acceptedAt"> · Firmata il {{r.acceptedAt | date:'dd/MM/yyyy HH:mm'}}</span>
@@ -180,6 +187,7 @@
         </div>
         <span class="badge" *ngIf="!internal">{{statusLabel(r.status)}}</span>
         <div class="row-actions">
+          <button *ngIf="internal && canManage" type="button" [disabled]="busy" (click)="editControl(r)">Modifica</button>
           <a *ngIf="!internal && r.archivedInDocuments && canOpenCustomerDocs" [routerLink]="['/homeAdmin/documenti/client', numeroCliente]">Documenti cliente</a>
           <button *ngIf="internal || (r.hasPdf && !(r.archivedInDocuments && canOpenCustomerDocs))" (click)="download(r)">
             {{internal || r.status === 'accepted' ? 'Scarica PDF firmato' : 'Scarica anteprima'}}

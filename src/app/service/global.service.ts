@@ -1,3 +1,4 @@
+import { decodeListArray } from '../shared/mapped-list-value';
 import {
   BillingAddressLinkConfig,
   applyBillingAddressLink,
@@ -409,7 +410,7 @@ export class GlobalService {
   notifyDeadlineSummaryChanged(): void {
     this.deadlineSummaryChanged$.next();
   }
-  version = '8.1.3';
+  version = '8.1.4';
   private tenantConfig: TenantBackendConfig | null = null;
   private tenantConfigPromise: Promise<TenantBackendConfig | null> | null =
     null;
@@ -606,8 +607,29 @@ export class GlobalService {
       this.authService.permissions = permissions;
   }
 
+  // Published catalogues and session grants are replaced on refresh/login.
+  // Keep the expansion per service/session, rather than rebuilding it for every
+  // binding of every customer card on each Angular change detection pass.
+  private permissionCache?: {
+    catalog: TenantBackendConfig['permissions'];
+    token: string;
+    grants: string[];
+    effective: Set<string>;
+  };
+
   hasPermission(key: string): boolean {
     const tenantPermissions = this.tenantConfig?.permissions;
+    const grants = this.permissions;
+    const cached = this.permissionCache;
+    if (
+      cached &&
+      cached.catalog === tenantPermissions &&
+      cached.token === this.token &&
+      cached.grants.length === grants.length &&
+      cached.grants.every((grant, index) => grant === grants[index])
+    ) {
+      return cached.effective.has(key);
+    }
     const available = new Set(
       tenantPermissions?.available || tenantPermissions?.permissions || [],
     );
@@ -648,13 +670,19 @@ export class GlobalService {
       for (const dependency of dependencies[permission]?.permissions || [])
         add(dependency);
     };
-    for (const grant of this.permissions) {
+    for (const grant of grants) {
       for (const permission of Object.hasOwn(replacements, grant)
         ? replacements[grant]
         : [grant]) {
         if (canGrant(permission)) add(permission);
       }
     }
+    this.permissionCache = {
+      catalog: tenantPermissions,
+      token: this.token,
+      grants: [...grants],
+      effective: granted,
+    };
     return granted.has(key);
   }
 
@@ -1006,7 +1034,7 @@ export class GlobalService {
 
     return {
       mode: rawConfig.mode === 'warehouse' ? 'warehouse' : 'customer_tag',
-      locationRadiusMeters: rawConfig.locationRadiusMeters ?? 200,
+      locationRadiusMeters: rawConfig.locationRadiusMeters ?? 500,
       warehouseTagId: primaryLocation.tagId,
       warehouseLocationId: primaryLocation.locationId,
       warehouseLabel: primaryLocation.label,
@@ -1894,7 +1922,11 @@ export class GlobalService {
 
       const value = this.readMappedValue(source, field);
       if (value !== undefined) {
-        mappedPayload[field.dbColumn] = value;
+        mappedPayload[field.dbColumn] = ['list', 'repeatable'].includes(
+          field.type || '',
+        )
+          ? (decodeListArray(value) ?? value)
+          : value;
       }
     });
 
@@ -1918,7 +1950,9 @@ export class GlobalService {
     const value = this.getRecordValueForField(source, field);
     return isMappedAmountField(field) || this.isCalculatedField(field)
       ? formatMappedDecimal(value)
-      : value;
+      : ['list', 'repeatable'].includes(field.type || '')
+        ? (decodeListArray(value) ?? value)
+        : value;
   }
 
   isAnonymizedRecord(record: Record<string, any> | null | undefined): boolean {

@@ -9,7 +9,7 @@ interface WarehouseStampingLocation { tagId: string; locationId: string; label: 
 @Component({ selector: 'app-stamping-settings', templateUrl: './stamping-settings.component.html', styleUrls: ['./stamping-settings.component.css'], standalone: false })
 export class StampingSettingsComponent implements OnInit, OnDestroy {
   stampingConfig: any = {};
-  stampingSettingsForm: { locationRequired: boolean; locationRadiusMeters: number; standaloneTags: StandaloneTag[]; warehouseLocations: WarehouseStampingLocation[]; customerTagPolicies: Array<{ tagId: string; locationPolicy: string }>; allowCustomerTagFallback: boolean; compareWithShifts: boolean; splitWarehouseStampings: boolean } = { locationRequired: true, locationRadiusMeters: 200, warehouseLocations: [], standaloneTags: [], customerTagPolicies: [], allowCustomerTagFallback: false, compareWithShifts: true, splitWarehouseStampings: false };
+  stampingSettingsForm: { locationRequired: boolean; locationRadiusMeters: number; standaloneTags: StandaloneTag[]; warehouseLocations: WarehouseStampingLocation[]; customerTagPolicies: Array<{ tagId: string; locationPolicy: string }>; allowCustomerTagFallback: boolean; compareWithShifts: boolean; splitWarehouseStampings: boolean } = { locationRequired: true, locationRadiusMeters: 500, warehouseLocations: [], standaloneTags: [], customerTagPolicies: [], allowCustomerTagFallback: false, compareWithShifts: true, splitWarehouseStampings: false };
   customers: CustomerTagRow[] = []; customerTotal = 0; customerOffset = 0; readonly customerLimit = 50;
   customerSearch = ''; customersLoading = false; customerError = '';
   private customerLoad?: Subscription; private searchTimer?: ReturnType<typeof setTimeout>; private destroyed = false;
@@ -179,7 +179,7 @@ export class StampingSettingsComponent implements OnInit, OnDestroy {
       standaloneTags: (this.stampingConfig.standaloneTags || []).map((row: StandaloneTag) => ({ ...row })),
       locationRequired: this.stampingConfig.locationRequired !== false,
       customerTagPolicies: (this.stampingConfig.customerTagPolicies || []).map((row: any) => ({ ...row })),
-      locationRadiusMeters: this.stampingConfig.locationRadiusMeters || 200,
+      locationRadiusMeters: this.stampingConfig.locationRadiusMeters || 500,
       warehouseLocations: warehouseLocations.length ? warehouseLocations : [fallback],
       allowCustomerTagFallback: this.stampingConfig?.allowCustomerTagFallback === true,
       compareWithShifts: this.stampingConfig?.compareWithShifts !== false,

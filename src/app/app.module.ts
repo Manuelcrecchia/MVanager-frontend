@@ -1,3 +1,6 @@
+import { CustomerEmailConfirmationsComponent } from './shared/customer-email-confirmations/customer-email-confirmations.component';
+import { CustomerEmailRefreshInterceptor } from './service/customer-email-events.service';
+import { BadgePriorityDirective } from './shared/badge-priority.directive';
 import { ShiftExportComponent } from './admin/shift-home/shift-export.component';
 import { AccessScopePickerComponent } from './admin/access-scope/access-scope-picker.component';
 import { DocumentExplorerComponent } from './shared/document-explorer/document-explorer.component';
@@ -217,7 +220,7 @@ registerLocaleData(localeIt);
     AttachmentViewerComponent,
     ReliableDetailsDirective,
   ],
-  imports: [CustomerWorkRegisterSettingsComponent, ShiftExportComponent,
+  imports: [BadgePriorityDirective, CustomerWorkRegisterSettingsComponent, ShiftExportComponent,
     DocumentExplorerComponent,
     AccessScopePickerComponent,
     BillingAddressLinkComponent,
@@ -262,6 +265,7 @@ registerLocaleData(localeIt);
     MatDialogModule,
     DragDropModule,
     NgbModalModule,
+    CustomerEmailConfirmationsComponent,
     ReliableTapDirective,
   ],
   providers: [
@@ -272,6 +276,7 @@ registerLocaleData(localeIt);
       useClass: AuthInterceptorService,
       multi: true,
     },
+    { provide: HTTP_INTERCEPTORS, useClass: CustomerEmailRefreshInterceptor, multi: true },
     { provide: ErrorHandler, useClass: AppErrorHandler },
     { provide: LOCALE_ID, useValue: 'it-IT' },
     { provide: MAT_DATE_LOCALE, useValue: 'it-IT' },

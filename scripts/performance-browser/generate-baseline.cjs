@@ -1,0 +1,8 @@
+const fs=require('node:fs'),path=require('node:path'),{execFileSync}=require('node:child_process'),ts=require('typescript');
+const root=path.resolve(__dirname,'../..');
+const method=(file,cls,name)=>{const src=ts.createSourceFile(file,execFileSync('git',['show','HEAD:'+file],{cwd:root,encoding:'utf8'}),ts.ScriptTarget.Latest,true);return src.statements.find(n=>ts.isClassDeclaration(n)&&n.name.text===cls).members.find(n=>n.name?.text===name).getText(src);};
+let code="// @ts-nocheck\n// Generated from HEAD for the isolated before/after benchmark only.\nimport { COMPLETION_PREFIX, COMPLETION_TTL, MAX_RECENT_COMPLETIONS } from '../../src/app/offline/offline-completion';\nimport { shiftOperationDay, containsCredentials } from '../../src/app/offline/offline-policy';\nimport { digest } from '../../src/app/offline/offline-codec';\nimport { HttpResponse, HttpHeaders } from '@angular/common/http';\n";
+for(const [file,cls,name,alias] of [['src/app/service/global.service.ts','GlobalService','hasPermission','legacyHasPermission'],['src/app/offline/offline-store.ts','OfflineStore','allOperations','legacyAllOperations'],['src/app/offline/offline-store.ts','OfflineStore','pruneCompletions','legacyPruneCompletions'],['src/app/offline/offline.service.ts','OfflineService','read','legacyRead']]){
+ let text=method(file,cls,name).replace(/^private /,'');text=text.replace(name+'(',alias+'(this: any, ').replace('this: any, )','this: any)');text=text.startsWith('async ')?text.replace('async ','export async function '):'export function '+text;code+=text+'\n';
+}
+fs.writeFileSync(path.join(__dirname,'baseline.generated.ts'),code);

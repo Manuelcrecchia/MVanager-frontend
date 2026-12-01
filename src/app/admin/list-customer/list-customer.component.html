@@ -25,7 +25,7 @@
             class="form-control"
             type="search"
             [(ngModel)]="customerSearch"
-            (ngModelChange)="applyCustomerSearch()"
+            (ngModelChange)="onCustomerSearchChange()"
             [placeholder]="consultation ? 'Numero o nominativo' : 'Numero, nominativo, email o telefono'"
           />
         </label>
@@ -37,7 +37,12 @@
             <option value="numberDesc">Numero cliente decrescente</option>
           </select>
         </label>
-        <span class="customer-search-count mv-entity-toolbar__count">{{ customersFrEnd.length }} / {{ customers.length }}</span>
+        <span class="customer-search-count mv-entity-toolbar__count">{{ customerResultCount }} / {{ customerTotalCount }}</span>
+        <nav class="d-flex align-items-center gap-2" aria-label="Pagine clienti" *ngIf="customerPageCount > 1">
+          <button type="button" class="btn btn-light btn-sm" (click)="changeCustomerPage(-1)" [disabled]="page === 1 || listLoading" aria-label="Pagina clienti precedente">←</button>
+          <span>Pagina {{ page }} di {{ customerPageCount }}</span>
+          <button type="button" class="btn btn-light btn-sm" (click)="changeCustomerPage(1)" [disabled]="page === customerPageCount || listLoading" aria-label="Pagina clienti successiva">→</button>
+        </nav>
         <button
           type="button"
           class="btn btn-light btn-sm"
@@ -51,6 +56,7 @@
         </button>
       </div>
     </header>
+    <p *ngIf="listLoading" role="status" class="px-3">Caricamento clienti…</p>
 
     <!-- LISTA CLIENTI -->
     <div class="container">
@@ -95,7 +101,7 @@
       </section>
 
       <div class="row g-3">
-        <div class="col-12" *ngFor="let customer of customersFrEnd; trackBy: trackCustomer">
+        <div class="col-12" *ngFor="let customer of visibleCustomers; trackBy: trackCustomer">
 
           <div class="customer-card-shell">
           <div *ngIf="consultation && !canOpenCustomerDocuments(customer)" class="customer-card">
@@ -103,8 +109,8 @@
               <span class="customer-info">
                 <span class="customer-num">#{{ globalService.customerNumber(customer.numeroCliente) }}</span>
                 <span class="customer-nom">{{ getCustomerDisplayName(customer) }}</span>
-                <span *ngIf="ticketCounts[customer.numeroCliente]" class="badge bg-danger">{{ticketCounts[customer.numeroCliente]}} ticket da leggere</span>
-                <span *ngFor="let issue of workplaceIssues[customer.numeroCliente] || []" class="badge" [class.bg-warning]="issue.tone === 'warning'" [class.text-dark]="issue.tone === 'warning'" [class.bg-danger]="issue.tone === 'danger'">{{ issue.label }}</span>
+                <span *ngIf="ticketCounts[customer.numeroCliente]" class="badge bg-danger" mvBadgePriority="CUSTOMER_TICKETS">{{ticketCounts[customer.numeroCliente]}} ticket da leggere</span>
+                <span *ngFor="let issue of workplaceIssues[customer.numeroCliente] || []" class="badge" mvBadgePriority="WORKPLACE_ISSUES" [class.bg-warning]="issue.tone === 'warning'" [class.text-dark]="issue.tone === 'warning'" [class.bg-danger]="issue.tone === 'danger'">{{ issue.label }}</span>
               </span>
             </div>
           </div>
@@ -118,15 +124,17 @@
               <span class="customer-info">
                 <span class="customer-num">#{{ globalService.customerNumber(customer.numeroCliente) }}</span>
                 <span class="customer-nom">{{ getCustomerDisplayName(customer) }}</span>
-                <span *ngIf="ticketCounts[customer.numeroCliente]" class="badge bg-danger">{{ticketCounts[customer.numeroCliente]}} ticket da leggere</span>
+                <span *ngIf="ticketCounts[customer.numeroCliente]" class="badge bg-danger" mvBadgePriority="CUSTOMER_TICKETS">{{ticketCounts[customer.numeroCliente]}} ticket da leggere</span>
                 <span class="badge bg-warning text-dark" *ngIf="customer.active === false">Archiviato</span>
-                <span *ngFor="let issue of workplaceIssues[customer.numeroCliente] || []" class="badge" [class.bg-warning]="issue.tone === 'warning'" [class.text-dark]="issue.tone === 'warning'" [class.bg-danger]="issue.tone === 'danger'">{{ issue.label }}</span>
-                <span class="badge bg-secondary" *ngIf="customer.anonymizedAt">Anonimizzato</span>
+                <span *ngFor="let issue of workplaceIssues[customer.numeroCliente] || []" class="badge" mvBadgePriority="WORKPLACE_ISSUES" [class.bg-warning]="issue.tone === 'warning'" [class.text-dark]="issue.tone === 'warning'" [class.bg-danger]="issue.tone === 'danger'">{{ issue.label }}</span>
+                <span class="badge bg-secondary" *ngIf="customer.anonymizedAt">Pseudonimizzato</span>
               </span>
 
               <span class="chev">▾</span>
             </summary>
 
+            <!-- Closed cards need only their summary and quick actions. -->
+            <ng-container *ngIf="isCustomerOpen(customer.numeroCliente)">
             <!-- INFO RAPIDE (email + telefono) -->
             <div *ngIf="!consultation" class="customer-meta-row">
               <span *ngIf="getCustomerEmail(customer)" class="meta-item">
@@ -164,7 +172,7 @@
                   data-tooltip="Ticket cliente"
                 >
                   <mat-icon>confirmation_number</mat-icon>
-                  <span *ngIf="ticketCounts[customer.numeroCliente] as unread" class="mv-note-unread-badge" aria-hidden="true">{{ unread > 99 ? '99+' : unread }}</span>
+                  <span *ngIf="ticketCounts[customer.numeroCliente] as unread" class="mv-note-unread-badge" mvBadgePriority="CUSTOMER_TICKETS" aria-hidden="true">{{ unread > 99 ? '99+' : unread }}</span>
                 </button>
                 <ng-container *ngIf="!consultation">
                   <button
@@ -252,8 +260,8 @@
                     (click)="anonymizeCustomer(customer)"
                     class="mv-record-action mv-record-action--danger action-with-tooltip"
                     title="Elimina definitivamente i dati personali del cliente archiviato"
-                    aria-label="Anonimizza cliente"
-                    data-tooltip="Anonimizza"
+                    aria-label="Pseudonimizza cliente"
+                    data-tooltip="Pseudonimizza"
                   >
                     <mat-icon>person_off</mat-icon>
                   </button>
@@ -326,6 +334,7 @@
               </div>
             </div>
 
+            </ng-container>
           </details>
 
           <span class="customer-header-actions" *ngIf="!consultation">
@@ -345,7 +354,7 @@
               title="Apri le note del cliente"
               aria-label="Apri le note del cliente"
               data-tooltip="Note cliente"
-            ><mat-icon>sticky_note_2</mat-icon><span class="mv-note-unread-badge" *ngIf="noteUnread.count('customer', customer.numeroCliente) as unread">{{ unread > 99 ? '99+' : unread }}</span></button>
+            ><mat-icon>sticky_note_2</mat-icon><span class="mv-note-unread-badge" mvBadgePriority="NOTES" *ngIf="noteUnread.count('customer', customer.numeroCliente) as unread">{{ unread > 99 ? '99+' : unread }}</span></button>
           </span>
           </div>
 

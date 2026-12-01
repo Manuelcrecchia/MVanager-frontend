@@ -19,11 +19,16 @@
           class="form-control"
           type="search"
           [(ngModel)]="quoteSearch"
-          (ngModelChange)="applyQuoteSearch()"
+          (ngModelChange)="onQuoteSearchChange()"
           placeholder="Numero preventivo, nominativo, email o telefono"
         />
       </label>
-      <span class="mv-entity-toolbar__count">{{ quotesFrEnd.length }} / {{ totalQuotesCount }}</span>
+      <span class="mv-entity-toolbar__count">{{ quoteResultCount }} / {{ totalQuotesCount }}</span>
+      <nav class="d-flex align-items-center gap-2" aria-label="Pagine preventivi" *ngIf="quotePageCount > 1">
+        <button type="button" class="btn btn-light btn-sm" (click)="changeQuotePage(-1)" [disabled]="page === 1 || listLoading" aria-label="Pagina preventivi precedente">←</button>
+        <span>Pagina {{ page }} di {{ quotePageCount }}</span>
+        <button type="button" class="btn btn-light btn-sm" (click)="changeQuotePage(1)" [disabled]="page === quotePageCount || listLoading" aria-label="Pagina preventivi successiva">→</button>
+      </nav>
       <button
         type="button"
         class="btn btn-light btn-sm"
@@ -37,10 +42,11 @@
       </button>
     </div>
   </header>
+  <p *ngIf="listLoading" role="status" class="px-3">Caricamento preventivi…</p>
 
   <div class="container">
     <div class="row g-3">
-    <div class="col-12" *ngFor="let quote of quotesFrEnd; trackBy: trackQuote">
+    <div class="col-12" *ngFor="let quote of visibleQuotes; trackBy: trackQuote">
       <div
         class="quote-card"
         [class.quote-card--open]="isQuoteOpen(quote.numeroPreventivo)"
@@ -70,7 +76,7 @@
             </span>
             <span
               *ngIf="quote.needsOfficeReview"
-              class="badge bg-danger ms-2"
+              class="badge bg-danger ms-2" mvBadgePriority="QUOTES"
             >
               Da verificare
             </span>
@@ -110,7 +116,7 @@
               data-tooltip="Note del preventivo"
             >
               <i class="fas fa-note-sticky"></i>
-              <span class="mv-note-unread-badge" *ngIf="noteUnread.count('quote', quote.numeroPreventivo) as unread">{{ unread > 99 ? '99+' : unread }}</span>
+              <span class="mv-note-unread-badge" mvBadgePriority="NOTES" *ngIf="noteUnread.count('quote', quote.numeroPreventivo) as unread">{{ unread > 99 ? '99+' : unread }}</span>
             </button>
           </span>
         </div>

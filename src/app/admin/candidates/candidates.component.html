@@ -98,7 +98,7 @@
         <span class="candidate-row__contact">
           {{ candidate.email || candidate.phone || candidate.fiscalCode || '-' }}
         </span>
-        <span class="mv-note-unread-badge" *ngIf="noteUnread.count('candidate', candidate.id) as unread">{{ unread > 99 ? '99+' : unread }}</span>
+        <span class="mv-note-unread-badge" mvBadgePriority="NOTES" *ngIf="noteUnread.count('candidate', candidate.id) as unread">{{ unread > 99 ? '99+' : unread }}</span>
       </button>
 
       <div class="empty-state" *ngIf="!loading && !filteredCandidates.length">

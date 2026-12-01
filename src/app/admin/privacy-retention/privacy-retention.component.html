@@ -1,0 +1,50 @@
+<div class="mv-page retention-page">
+  <header class="mv-entity-toolbar"><div class="mv-entity-toolbar__title"><h1>Privacy e conservazione</h1></div><div class="mv-entity-toolbar__controls"><button type="button" class="mv-toolbar-back" (click)="back()">← Torna indietro</button></div></header>
+  <p *ngIf="error" class="alert alert-danger" role="alert">{{error}}</p><p *ngIf="notice" class="alert alert-success" role="status">{{notice}}</p>
+  <p *ngIf="busy" role="status">Verifica in corso…</p>
+  <section class="mv-card" *ngIf="policy" aria-label="Politica di conservazione aziendale">
+    <h2>Politica dell’azienda</h2><p>Definisci tempi e motivazioni con il titolare e i consulenti. L’approvazione abilita la rimozione automatica a scadenza, anche per dati di rapporti ancora attivi quando la decorrenza è la data del documento. Gli elementi non classificati restano da verificare.</p>
+    <p>La pseudonimizzazione dell’anagrafica conserva i documenti. Le categorie sotto governano separatamente la loro rimozione. Il salvataggio non certifica la conformità GDPR.</p>
+    <h3>Pseudonimizzazione dell’anagrafica</h3><div class="fields">
+      <label>Anni dall’archiviazione del dipendente<input type="number" min="1" max="100" [(ngModel)]="policy.anagrafica.employeeYears" [disabled]="busy||!canEdit" placeholder="Criterio preesistente (normalmente 10)"></label>
+      <label>Anni dall’archiviazione del cliente<input type="number" min="1" max="100" [(ngModel)]="policy.anagrafica.customerYears" [disabled]="busy||!canEdit" placeholder="Criterio configurato in MVControl"></label>
+    </div><p>Un valore vuoto mantiene il criterio preesistente. Per i dipendenti senza data di archiviazione viene usata la cessazione. Questi termini non determinano la scadenza dei documenti.</p>
+    <div class="rules"><fieldset *ngFor="let key of keys" [disabled]="busy||!canEdit||key==='unclassified'">
+      <legend>{{categories[key]}}</legend>
+      <ng-container *ngIf="key!=='unclassified';else unclassified">
+        <label class="check"><input type="checkbox" [(ngModel)]="policy.categories[key].approved" [name]="key+'approved'"> Politica approvata: abilita la scadenza automatica</label>
+        <div class="fields"><label>Anni<input type="number" min="1" max="100" [(ngModel)]="policy.categories[key].years" [name]="key+'years'"></label><label>Oppure giorni<input type="number" min="1" max="36500" [(ngModel)]="policy.categories[key].days" [name]="key+'days'"></label><label>Decorrenza<select [(ngModel)]="policy.categories[key].start" [name]="key+'start'"><option value="documentDate">Data verificata del documento/dato</option><option value="relationshipEnd">Cessazione del rapporto o archiviazione</option></select></label></div>
+        <label>Motivazione e riferimento<input type="text" maxlength="2000" [(ngModel)]="policy.categories[key].basis" [name]="key+'basis'" placeholder="Obbligo applicabile o finalità documentata"></label>
+      </ng-container><ng-template #unclassified><p>Nessuna rimozione automatica. Classificare gli elementi e verificarne la decorrenza.</p></ng-template>
+    </fieldset></div>
+    <button type="button" class="btn btn-primary" (click)="savePolicy()" [disabled]="busy||!canEdit">Salva politica aziendale</button>
+  </section>
+  <section class="mv-card" aria-label="Anteprima conservazione e rimozione">
+    <h2>Verifica un archivio</h2><div class="fields">
+      <label>Tipo<select [(ngModel)]="type" (ngModelChange)="changeSubjects()" [disabled]="busy"><option value="customer">Clienti</option><option value="employee">Dipendenti</option></select></label>
+      <label>Anagrafica<select [(ngModel)]="id" (ngModelChange)="changeSubject()" [disabled]="busy"><option value="">Seleziona…</option><option *ngFor="let row of subjects" [value]="row.id">{{row.label}} · {{row.id}}{{row.masked?' · pseudonimizzato':''}}</option></select></label>
+      <label class="check"><input type="checkbox" [(ngModel)]="includeActive" (ngModelChange)="changeSubjects()" [disabled]="busy"> Includi rapporti attivi</label>
+      <button type="button" class="btn btn-primary" (click)="preview()" [disabled]="busy||!id">Prepara anteprima</button>
+    </div>
+    <ng-container *ngIf="plan">
+      <div class="hold"><h3>Sospensione per obbligo o contenzioso</h3><div class="fields"><label>Motivazione<input type="text" [(ngModel)]="holdReason" maxlength="1000" [disabled]="busy||!canEdit" placeholder="Vuoto per rimuovere la sospensione"></label><label>Fino al (facoltativo)<input type="date" [(ngModel)]="holdUntil" [disabled]="busy||!canEdit"></label><button type="button" class="btn btn-outline-primary" (click)="saveHold()" [disabled]="busy||!canEdit">Salva sospensione</button></div></div>
+      <p class="summary" role="status">Da verificare: {{plan.counts.review||0}} · Da conservare: {{plan.counts.retain||0}} · Scaduti: {{plan.counts.delete||0}} · Rimossi: {{plan.counts.deleted||0}}</p>
+      <p>Gli elementi condivisi con altri soggetti richiedono una verifica mirata prima della rimozione. Le date non ricavabili con certezza devono essere confermate.</p>
+      <div class="items"><article *ngFor="let item of plan.items" class="item" [class.expired]="item.action==='delete'">
+        <div class="item-title"><label class="check"><input type="checkbox" [(ngModel)]="selected[item.id]" [disabled]="busy||!canEdit||item.action!=='delete'" [attr.aria-label]="'Seleziona '+item.label"><strong>{{item.label}}</strong></label><span class="state">{{actionLabel(item.action)}}</span></div>
+        <p>{{item.reason}}<span *ngIf="item.until"> · Scadenza {{item.until|date:'dd/MM/yyyy'}}</span></p>
+        <p *ngIf="item.lastError" class="alert alert-warning">{{item.lastError}}</p>
+        <div class="fields" *ngIf="item.status!=='deleted'">
+          <label>Categoria<select [(ngModel)]="item.category" [disabled]="busy||!canEdit||item.status==='pending'"><option *ngFor="let key of keys" [value]="key">{{categories[key]}}</option></select></label>
+          <label>Data verificata<input type="date" [(ngModel)]="item.sourceDate" [disabled]="busy||!canEdit||item.status==='pending'"></label>
+          <label>Motivo di conservazione aggiuntivo<input type="text" [(ngModel)]="item.holdReason" maxlength="1000" [disabled]="busy||!canEdit||item.status==='pending'"></label>
+          <button type="button" class="btn btn-outline-primary" (click)="saveItem(item)" [disabled]="busy||!canEdit||item.status==='pending'">Salva classificazione</button>
+          <button *ngIf="item.kind==='file'" type="button" class="btn btn-outline-secondary" (click)="download(item)" [disabled]="busy">Scarica per verificare</button>
+        </div>
+      </article></div>
+      <p *ngIf="!plan.items.length">Nessun elemento collegato censito in questo archivio.</p>
+      <div class="actions"><button type="button" class="btn btn-outline-primary" (click)="selectExpired()" [disabled]="busy||!canEdit||!plan.counts.delete">Seleziona elementi scaduti</button><button type="button" class="btn btn-danger" (click)="execute()" [disabled]="busy||!canEdit||!selectedIds.length">Rimuovi dati selezionati ({{selectedIds.length}})</button></div>
+    </ng-container>
+  </section>
+  <section class="mv-card"><h2>Backup, esportazioni e ripristini</h2><p>Il piano comprende gli archivi censiti dal gestionale e registra le rimozioni per impedirne il ripristino involontario dai backup. Le copie già scaricate, inoltrate per email o conservate dal provider devono essere comprese nella procedura aziendale e nelle istruzioni ai destinatari.</p><p>Prima di eliminare un elemento verifica eventuali obblighi ancora applicabili. Non modificare o anonimizzare documenti che devono mantenere validità legale.</p></section>
+</div>

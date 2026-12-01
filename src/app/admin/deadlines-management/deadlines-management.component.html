@@ -452,7 +452,7 @@
             <h3 class="entity-title">{{ group.label }}</h3>
             <span
               *ngIf="group.summary.alertCount > 0"
-              class="alert-count"
+              class="alert-count" [mvBadgePriority]="kind==='customerAsset'?'CUSTOMER_ASSET_DEADLINES':kind.toUpperCase()+'_DEADLINES'"
               [ngClass]="statusClass(group.summary.status)"
             >
               {{ group.summary.alertCount }}
@@ -556,7 +556,7 @@
           <h3 class="entity-title">{{ currentGroup.label }}</h3>
           <span
             *ngIf="currentGroup.summary.alertCount > 0"
-            class="alert-count"
+            class="alert-count" [mvBadgePriority]="kind==='customerAsset'?'CUSTOMER_ASSET_DEADLINES':kind.toUpperCase()+'_DEADLINES'"
             [ngClass]="statusClass(currentGroup.summary.status)"
           >
             {{ currentGroup.summary.alertCount }}
@@ -728,7 +728,7 @@
               </span>
               <span
                 *ngIf="typeGroup.summary.alertCount > 0"
-                class="alert-count"
+                class="alert-count" [mvBadgePriority]="kind==='customerAsset'?'CUSTOMER_ASSET_DEADLINES':kind.toUpperCase()+'_DEADLINES'"
                 [ngClass]="statusClass(typeGroup.summary.status)"
               >
                 {{ typeGroup.summary.alertCount }}
@@ -789,7 +789,7 @@
                     </span>
                     <span
                       *ngIf="asset.summary.alertCount > 0"
-                      class="alert-count"
+                      class="alert-count" [mvBadgePriority]="kind==='customerAsset'?'CUSTOMER_ASSET_DEADLINES':kind.toUpperCase()+'_DEADLINES'"
                       [ngClass]="statusClass(asset.summary.status)"
                     >
                       {{ asset.summary.alertCount }}
@@ -874,7 +874,7 @@
               <h4 class="folder-title">{{ folder.folder }}</h4>
               <span
                 *ngIf="folder.summary.alertCount > 0"
-                class="alert-count"
+                class="alert-count" [mvBadgePriority]="kind==='customerAsset'?'CUSTOMER_ASSET_DEADLINES':kind.toUpperCase()+'_DEADLINES'"
                 [ngClass]="statusClass(folder.summary.status)"
               >
                 {{ folder.summary.alertCount }}

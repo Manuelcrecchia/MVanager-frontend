@@ -2,7 +2,7 @@ import { Injectable, InjectionToken, Injector, isDevMode } from '@angular/core';
 import { HttpBackend, HttpClient, HttpContextToken, HttpErrorResponse, HttpEvent, HttpHandlerFn, HttpHeaders, HttpRequest, HttpResponse } from '@angular/common/http';
 import { BehaviorSubject, Observable, filter, firstValueFrom, tap, timeout } from 'rxjs';
 import { OfflineStore } from './offline-store';
-import { compactCompletion, COMPLETION_PREFIX, COMPLETION_TTL, MAX_RECENT_COMPLETIONS } from './offline-completion';
+import { compactCompletion, COMPLETION_TTL, MAX_RECENT_COMPLETIONS } from './offline-completion';
 import { StoredBody, bodyHash, decodeBody, digest, encodeBody, operationId } from './offline-codec';
 import { boundApiResponse, apiResponseTimeoutMs, apiTimeoutError } from './http-response-deadline';
 import { canReplayAutomatically, containsCredentials, isAttendanceCellSave, isOfflineRead, isProtectedWrite, operationLabel, operationScope, scopesOverlap, shiftOperationDay } from './offline-policy';
@@ -903,25 +903,29 @@ export class OfflineService {
     const blob = new Blob([JSON.stringify({ ...row, body }, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob), a = document.createElement('a'); a.href = url; a.download = `salvataggio-${row.id}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(url), 10000);
   }
+  private readonly pendingReadCache = new Map<string, Promise<void>>();
   private async read(req: HttpRequest<any>, next: HttpHandlerFn, owner: string): Promise<HttpResponse<any>> {
     const key = `${owner}|${req.method}|${req.responseType}|${req.urlWithParams}|${await digest(JSON.stringify(req.body ?? null))}`;
     try {
-      const response = await this.response(req, next, 20000);
+      const response = await this.response(req, next);
       this.connected.next(true);
       if (this.session()?.owner === owner && !containsCredentials(response.body) && (!(response.body instanceof Blob) || response.body.size <= 25 * 1024 * 1024)) {
-        try {
-          await this.store.put('cache', { id: key, owner, savedAt: Date.now(), status: response.status, body: response.body, contentType: response.headers.get('Content-Type') || '', shiftVersion: response.headers.get('X-MV-Shift-Version') });
-          if (Date.now() - this.lastCachePrune > 3600000) {
-            this.lastCachePrune = Date.now();
-            const entries = await this.store.all('cache');
-            for (const entry of entries) if (!entry.id.startsWith(COMPLETION_PREFIX) && Date.now() - entry.savedAt > 7 * 86400000) await this.store.remove('cache', entry.id);
-          }
-        } catch { /* A failed read cache must not discard a valid online response. */ }
+        // A best-effort read cache must never hold a valid online response
+        // behind IndexedDB I/O. Only offline fallback waits for its own key.
+        const caching = this.store.put('cache', { id: key, owner, savedAt: Date.now(), status: response.status, body: response.body, contentType: response.headers.get('Content-Type') || '', shiftVersion: response.headers.get('X-MV-Shift-Version') })
+          .catch(() => {}).finally(() => { if (this.pendingReadCache.get(key) === caching) this.pendingReadCache.delete(key); });
+        this.pendingReadCache.set(key, caching);
+        if (Date.now() - this.lastCachePrune > 3600000) {
+          this.lastCachePrune = Date.now();
+          void this.store.pruneReadCache(Date.now() - 7 * 86400000).catch(() => {});
+        }
       }
       return response;
     } catch (error: any) {
       if (error.status > 0) this.connected.next(true);
       if ((error.status === 0 || error.status >= 500 || error.name === 'TimeoutError') && this.session()?.owner === owner) {
+        await this.pendingReadCache.get(key);
+        if (this.session()?.owner !== owner) throw error;
         const cached = await this.store.get('cache', key).catch(() => undefined);
         if (cached && Date.now() - cached.savedAt < 7 * 86400000) {
           this.notice.next(`Dati locali: ultimo aggiornamento ${new Date(cached.savedAt).toLocaleString('it-IT')}. Potrebbero esserci modifiche più recenti.`);

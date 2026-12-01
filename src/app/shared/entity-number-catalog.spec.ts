@@ -32,4 +32,10 @@ describe('numeri annuali visibili e identificativi interni',()=>{
   expect(invoiceNumber({number:'2027',series:'A',year:2027,numberFormatVersion:1})).toBe('A/2027/2027');
   expect(invoiceNumber({number:'1',series:'A',year:2026,numberFormatVersion:0})).toBe('A/1');
  });
+ it('mantiene l’ordinamento italiano naturale per codici lunghi, accenti e zeri iniziali',()=>{
+  const values=['10/2027','2/2027','900/2026','0002/2027','90071992547409930/2027','90071992547409929/2027','Cliente 10','Clìente 2','cliente 02','A-10','A-2'];
+  const original=(left:string,right:string)=>{const a=left.match(/^(\d+)\/(\d{4})$/),b=right.match(/^(\d+)\/(\d{4})$/);return a&&b ? Number(a[2])-Number(b[2])||a[1].localeCompare(b[1],'it',{numeric:true}) : left.localeCompare(right,'it',{numeric:true,sensitivity:'base'});};
+  for(const a of values)for(const b of values)expect(Math.sign(compareBusinessNumbers(a,b))).toBe(Math.sign(original(a,b)));
+ });
+
 });

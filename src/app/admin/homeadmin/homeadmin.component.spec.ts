@@ -1,7 +1,23 @@
 import { of, Subject } from 'rxjs';
 import { HomeAdminComponent } from './homeadmin.component';
+import { highestBadgePriority } from '../../shared/badge-priority';
 
 describe('HomeAdminComponent', () => {
+  it('somma gli avvisi visibili e usa la massima importanza, senza includere voci non autorizzate', () => {
+    const component = createComponent({}, { getTenantCustomerAssetsConfig: () => ({}) });
+    (component as any).noteUnread = { typeTotal: (type: string) => type === 'customer' ? 100 : 0 };
+    const allowed = spyOn(component, 'canUsePermission').and.returnValue(true);
+    component.customerTicketCount = 0;
+    const customers = () => component.homeCategories.find(c => c.id === 'commerciale')!;
+    expect(component.categoryBadgeCount(customers())).toBe(100);
+    expect(component.categoryBadgeClass(customers())).toContain('mv-priority-low');
+    component.customerTicketCount = 1;
+    expect(component.categoryBadgeCount(customers())).toBe(101);
+    expect(component.categoryBadgeClass(customers())).toContain('mv-priority-high');
+    allowed.and.callFake(permission => permission !== 'CUSTOMER_TICKETS_VIEW');
+    expect(component.categoryBadgeCount(customers())).toBe(100);
+    expect(component.categoryBadgeClass(customers())).toContain('mv-priority-low');
+  });
   it('aggiorna il badge ticket nel menu anche quando è aperta una pagina figlia',()=>{
     const component=createComponent({}, {url:'/api/',token:'test-token',headers:{}}),events=new Subject<any>();
     spyOn(component,'canUsePermission').and.returnValue(true);
@@ -31,6 +47,7 @@ describe('HomeAdminComponent', () => {
       {} as any,
       renderer as any,
       {} as any,
+      { classFor: (sources: any) => 'badge mv-priority-' + highestBadgePriority(sources, { NOTES: 'low', CUSTOMER_TICKETS: 'high', WORKPLACE_ISSUES: 'medium' }) } as any,
     );
   }
 

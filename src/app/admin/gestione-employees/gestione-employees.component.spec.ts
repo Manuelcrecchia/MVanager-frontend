@@ -220,7 +220,7 @@ describe('GestioneEmployeesComponent', () => {
 
     const buttons: HTMLButtonElement[] = Array.from(fixture.nativeElement.querySelectorAll('.employee-actions button'));
     expect(buttons.map((button) => button.getAttribute('aria-label'))).toEqual([
-      'Riattiva dipendente', 'Anonimizza dipendente',
+      'Riattiva dipendente', 'Pseudonimizza dipendente',
     ]);
     expect(fixture.nativeElement.querySelector('.employee-selector')).toBeNull();
   });
@@ -231,13 +231,13 @@ describe('GestioneEmployeesComponent', () => {
     component.toggleEmployeeOpen(archivedEmployee.id);
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('[aria-label="Riattiva dipendente"]')).toBeNull();
-    expect(fixture.nativeElement.querySelector('[aria-label="Anonimizza dipendente"]')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('[aria-label="Pseudonimizza dipendente"]')).not.toBeNull();
 
     permissions.clear();
     permissions.add('EMPLOYEE_CREATE');
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('[aria-label="Riattiva dipendente"]')).not.toBeNull();
-    expect(fixture.nativeElement.querySelector('[aria-label="Anonimizza dipendente"]')).toBeNull();
+    expect(fixture.nativeElement.querySelector('[aria-label="Pseudonimizza dipendente"]')).toBeNull();
   });
 
   it('shows the anonymized badge without reactivate or anonymize buttons', () => {
@@ -247,7 +247,7 @@ describe('GestioneEmployeesComponent', () => {
     component.toggleEmployeeOpen(archivedEmployee.id);
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.querySelector('.badge.bg-secondary').textContent).toContain('Anonimizzato');
+    expect(fixture.nativeElement.querySelector('.badge.bg-secondary').textContent).toContain('Pseudonimizzato');
     expect(fixture.nativeElement.querySelectorAll('.employee-actions button').length).toBe(0);
   });
 

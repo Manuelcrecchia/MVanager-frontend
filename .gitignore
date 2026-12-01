@@ -52,3 +52,6 @@ Thumbs.db
 
 .codegpt
 src/app/shared/generated-responsive-page-fixtures.ts
+
+# Generated before/after benchmark code, never production sources.
+/scripts/performance-browser/baseline.generated.ts

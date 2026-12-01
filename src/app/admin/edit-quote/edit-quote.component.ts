@@ -1,3 +1,4 @@
+import { decodeListArray } from '../../shared/mapped-list-value';
 import { buildMappedFieldRows, MappedFieldRow, trackByMappedFieldRow, isLinkedFieldRow } from '../mapped-field-layout';
 import { OfflineService, isOfflinePending } from '../../offline/offline.service';
 import { watchDraft, DraftHandle } from '../../offline/offline-draft';
@@ -674,7 +675,7 @@ export class EditQuoteComponent {
     }
     if (typeof rawValue === 'string' && rawValue.trim()) {
       try {
-        const parsed = JSON.parse(rawValue);
+        const parsed = decodeListArray(rawValue);
         if (Array.isArray(parsed)) {
           const rows = parsed.map((row) => String(row ?? ''));
           this.setRepeatableTextRows(field, rows);

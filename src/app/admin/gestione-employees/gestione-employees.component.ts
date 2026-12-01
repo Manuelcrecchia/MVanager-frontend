@@ -401,7 +401,7 @@ export class GestioneEmployeesComponent implements OnInit, OnDestroy {
     try {
       const confirmation = reactivate
         ? `Vuoi riattivare il dipendente "${emp.nome} ${emp.cognome}"?`
-        : `Anonimizzare definitivamente il dipendente "${emp.nome} ${emp.cognome}"? ` +
+        : `Pseudonimizzare definitivamente il dipendente "${emp.nome} ${emp.cognome}"? ` +
           `L'ID e lo storico di turni, ore e timbrature resteranno collegati, ma il dipendente non potrà più essere riattivato.`;
       if (!await this.appDialog.confirm(confirmation)) return;
 
@@ -413,14 +413,14 @@ export class GestioneEmployeesComponent implements OnInit, OnDestroy {
       this.getEmployees();
       this.appDialog.show(
         reactivate ? `Dipendente ${emp.nome} ${emp.cognome} riattivato con successo.`
-          : `Dipendente ID ${employeeId} anonimizzato definitivamente.`,
-        reactivate ? 'Riattivazione completata' : 'Anonimizzazione completata',
+          : `Dipendente ID ${employeeId} pseudonimizzato definitivamente.`,
+        reactivate ? 'Riattivazione completata' : 'Pseudonimizzazione completata',
         'success',
       );
     } catch (error) {
       this.appDialog.showHttpError(error, reactivate
         ? 'Errore durante la riattivazione del dipendente.'
-        : "Errore durante l'anonimizzazione del dipendente.");
+        : "Errore durante la pseudonimizzazione del dipendente.");
     } finally {
       this.busyEmployees.delete(employeeId);
     }

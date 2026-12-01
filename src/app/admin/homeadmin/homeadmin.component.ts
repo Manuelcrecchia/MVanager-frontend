@@ -12,6 +12,8 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { Subscription, filter, firstValueFrom } from 'rxjs';
 import { Capacitor } from '@capacitor/core';
 import { NoteUnreadService } from '../../service/note-unread.service';
+import { BadgePriorityService } from '../../service/badge-priority.service';
+import { BadgeSource } from '../../shared/badge-priority';
 
 type DeadlineStatus = 'ok' | 'warning' | 'expired';
 
@@ -34,7 +36,6 @@ interface HomeButton {
   desktopPath?: string;
   queryParams?: Record<string, string>;
   badgeCount?: () => number;
-  badgeClass?: () => string;
   children?: HomeButton[];
 }
 
@@ -155,7 +156,7 @@ export class HomeAdminComponent implements OnInit, OnDestroy {
     'invoices',
     'leave-settings',
     'listCustomer',
-    'notificationSettings',
+    'notificationSettings', 'badgeSettings',
     'periodic-assessment-settings',
     'quoteNotes',
     'quoteSettings',
@@ -194,6 +195,7 @@ export class HomeAdminComponent implements OnInit, OnDestroy {
     private snackBar: MatSnackBar,
     private renderer: Renderer2,
     public noteUnread: NoteUnreadService,
+    public badges: BadgePriorityService,
   ) {}
 
   isMenuOpen: boolean = false;
@@ -242,6 +244,7 @@ export class HomeAdminComponent implements OnInit, OnDestroy {
     // Il menu deve riflettere subito i moduli appena pubblicati da MVControl.
     // Senza refresh la feature fatture poteva restare nascosta fino a una nuova sessione.
     this.global.loadTenantConfig(true, { showError: false }).finally(() => {
+      this.badges.start();
       this.checkPermessiInAttesa();
       this.loadActiveCandidatesCount();
       this.loadDeadlineSummary();
@@ -931,6 +934,7 @@ export class HomeAdminComponent implements OnInit, OnDestroy {
     this.navigateInHome('emailSettings');
   }
 
+  navigateToPrivacyRetention() { this.navigateInHome('privacyRetention'); }
   navigateToCustomerDocumentSharingSettings() { this.navigateInHome('customerDocumentSharingSettings'); }
 
   navigateToEmailSendingSettings() {
@@ -940,6 +944,8 @@ export class HomeAdminComponent implements OnInit, OnDestroy {
   navigateToNotificationSettings() {
     this.navigateInHome('notificationSettings');
   }
+
+  navigateToBadgeSettings() { this.navigateInHome('badgeSettings'); }
 
   navigateToWorkCompletionStats() {
     this.navigateInHome('statistiche');
@@ -978,7 +984,7 @@ export class HomeAdminComponent implements OnInit, OnDestroy {
         },
         desktopPath: this.canUsePermission('EMAIL_READ') ? 'email' : undefined,
         badgeCount: () => this.emailUnreadCount + this.emailAccountIssueCount,
-        badgeClass: () => this.emailAccountIssueCount > 0 ? 'alert-badge alert-badge-expired' : 'badge bg-danger ms-1',
+
       },
       {
         label: 'Documenti interni',
@@ -1038,7 +1044,7 @@ export class HomeAdminComponent implements OnInit, OnDestroy {
             action: () => this.navigateToGestioneemployees(),
             desktopPath: 'gestioneemployees',
             badgeCount: () => this.noteUnread.typeTotal('employee'),
-            badgeClass: () => 'badge bg-danger ms-1',
+
           },
           {
             label: 'Contratti',
@@ -1048,7 +1054,7 @@ export class HomeAdminComponent implements OnInit, OnDestroy {
             action: () => this.navigateToEmployeeContracts(),
             desktopPath: 'employee-contracts',
             badgeCount: () => this.pendingEmployeeContractReviews,
-            badgeClass: () => 'badge bg-danger ms-1',
+
           },
           {
             label: 'Candidati',
@@ -1058,7 +1064,7 @@ export class HomeAdminComponent implements OnInit, OnDestroy {
             action: () => this.navigateToCandidates(),
             desktopPath: 'candidates',
             badgeCount: () => this.candidatiNonCompletati + this.noteUnread.typeTotal('candidate'),
-            badgeClass: () => 'badge bg-danger ms-1',
+
           },
           {
             label: 'Gestione permessi',
@@ -1068,7 +1074,7 @@ export class HomeAdminComponent implements OnInit, OnDestroy {
             action: () => this.navigateToGestionePermessi(),
             desktopPath: 'gestionepermessi',
             badgeCount: () => this.permessiInAttesa,
-            badgeClass: () => 'badge bg-danger ms-1',
+
           },
         ],
       },
@@ -1085,10 +1091,10 @@ export class HomeAdminComponent implements OnInit, OnDestroy {
             action: () => this.navigateToListCustomer(),
             desktopPath: 'listCustomer',
             badgeCount: () => this.noteUnread.typeTotal('customer') + this.workplaceIssueCount,
-            badgeClass: () => 'badge bg-danger ms-1',
+
           },
           { label:'Comunicazioni clienti', icon:'fas fa-envelope', permission:'CUSTOMER_COMMUNICATIONS_VIEW', feature:'customerCommunications', action:()=>this.navigateInHome('customerCommunications'), desktopPath:'customerCommunications' },
-          { label:'Gestione ticket clienti', icon:'fas fa-ticket-alt', permission:'CUSTOMER_TICKETS_VIEW', feature:'customerTickets', action:()=>this.navigateInHome('customerTickets'), desktopPath:'customerTickets', badgeCount:()=>this.customerTicketCount, badgeClass:()=> 'badge bg-danger ms-1' },
+          { label:'Gestione ticket clienti', icon:'fas fa-ticket-alt', permission:'CUSTOMER_TICKETS_VIEW', feature:'customerTickets', action:()=>this.navigateInHome('customerTickets'), desktopPath:'customerTickets', badgeCount:()=>this.customerTicketCount },
           { label:'Avvisi email area clienti', icon:'fas fa-paper-plane', permission:'CUSTOMER_PORTAL_EMAIL_MANAGE', feature:'customerPortalEmails', action:()=>this.navigateInHome('customerPortalEmails'), desktopPath:'customerPortalEmails' },
           {
             label: 'Gestione Preventivi',
@@ -1099,7 +1105,7 @@ export class HomeAdminComponent implements OnInit, OnDestroy {
             action: () => this.navigateToQuotesHome(),
             desktopPath: 'quotesHome',
             badgeCount: () => this.pendingQuoteReviews + this.noteUnread.typeTotal('quote'),
-            badgeClass: () => 'badge bg-danger ms-1',
+
           },
           {
             label: 'Ordini di servizio',
@@ -1133,7 +1139,7 @@ export class HomeAdminComponent implements OnInit, OnDestroy {
             desktopPath: 'invoices',
             queryParams: { view: 'invoices', direction: 'outbound' },
             badgeCount: () => this.unsentInvoiceCount,
-            badgeClass: () => 'badge bg-danger ms-1',
+
           },
           {
             label: 'Fatture acquisto',
@@ -1281,7 +1287,7 @@ export class HomeAdminComponent implements OnInit, OnDestroy {
             desktopPath: 'internal-warehouse',
             queryParams: { tab: 'list' },
             badgeCount: () => this.internalWarehouseLowStockCount,
-            badgeClass: () => 'badge bg-danger ms-1',
+
           },
           {
             label: 'Richieste prodotti',
@@ -1292,7 +1298,7 @@ export class HomeAdminComponent implements OnInit, OnDestroy {
             desktopPath: 'internal-warehouse',
             queryParams: { tab: 'requests' },
             badgeCount: () => this.internalWarehousePendingRequestCount,
-            badgeClass: () => 'badge bg-danger ms-1',
+
           },
           {
             label: 'Ordini materiali',
@@ -1300,7 +1306,7 @@ export class HomeAdminComponent implements OnInit, OnDestroy {
             permission: 'INTERNAL_WAREHOUSE_OUT',
             feature: 'internalWarehouse',
             badgeCount: () => Number(this.internalWarehouseMaterialOrderCounts['active'] || 0),
-            badgeClass: () => 'badge bg-danger ms-1',
+
             children: [
               {
                 label: 'Da preparare',
@@ -1313,7 +1319,7 @@ export class HomeAdminComponent implements OnInit, OnDestroy {
                 badgeCount: () => ['draft', 'requested', 'approved'].reduce(
                   (total, status) => total + Number(this.internalWarehouseMaterialOrderCounts[status] || 0), 0,
                 ),
-                badgeClass: () => 'badge bg-warning text-dark ms-1',
+
               },
               {
                 label: 'In preparazione',
@@ -1324,7 +1330,7 @@ export class HomeAdminComponent implements OnInit, OnDestroy {
                 desktopPath: 'internal-warehouse',
                 queryParams: { tab: 'material-orders', materialStatus: 'preparing' },
                 badgeCount: () => Number(this.internalWarehouseMaterialOrderCounts['preparing'] || 0),
-                badgeClass: () => 'badge bg-info text-dark ms-1',
+
               },
               {
                 label: 'Preparati',
@@ -1335,7 +1341,7 @@ export class HomeAdminComponent implements OnInit, OnDestroy {
                 desktopPath: 'internal-warehouse',
                 queryParams: { tab: 'material-orders', materialStatus: 'prepared' },
                 badgeCount: () => Number(this.internalWarehouseMaterialOrderCounts['prepared'] || 0),
-                badgeClass: () => 'badge bg-success ms-1',
+
               },
               {
                 label: 'In attesa firma destinatario',
@@ -1346,7 +1352,7 @@ export class HomeAdminComponent implements OnInit, OnDestroy {
                 desktopPath: 'internal-warehouse',
                 queryParams: { tab: 'material-orders', materialStatus: 'waiting-customer' },
                 badgeCount: () => Number(this.internalWarehouseMaterialOrderCounts['ready'] || 0),
-                badgeClass: () => 'badge bg-warning text-dark ms-1',
+
               },
               {
                 label: 'Consegnati in parte',
@@ -1357,7 +1363,7 @@ export class HomeAdminComponent implements OnInit, OnDestroy {
                 desktopPath: 'internal-warehouse',
                 queryParams: { tab: 'material-orders', materialStatus: 'partially-delivered' },
                 badgeCount: () => Number(this.internalWarehouseMaterialOrderCounts['partially_delivered'] || 0),
-                badgeClass: () => 'badge bg-info text-dark ms-1',
+
               },
               {
                 label: 'Completati',
@@ -1450,7 +1456,7 @@ export class HomeAdminComponent implements OnInit, OnDestroy {
             action: () => this.navigateToEmployeeDeadlines(),
             desktopPath: 'employee-deadlines',
             badgeCount: () => this.deadlineBadgeCount(this.employeeDeadlineSummary),
-            badgeClass: () => this.deadlineBadgeClass(this.employeeDeadlineSummary),
+
           },
           {
             label: 'Scadenze mezzi',
@@ -1460,7 +1466,7 @@ export class HomeAdminComponent implements OnInit, OnDestroy {
             action: () => this.navigateToVehicleDeadlines(),
             desktopPath: 'vehicle-deadlines',
             badgeCount: () => this.deadlineBadgeCount(this.vehicleDeadlineSummary),
-            badgeClass: () => this.deadlineBadgeClass(this.vehicleDeadlineSummary),
+
           },
           {
             label: 'Scadenze attrezzature',
@@ -1470,7 +1476,7 @@ export class HomeAdminComponent implements OnInit, OnDestroy {
             action: () => this.navigateToEquipmentDeadlines(),
             desktopPath: 'equipment-deadlines',
             badgeCount: () => this.deadlineBadgeCount(this.equipmentDeadlineSummary),
-            badgeClass: () => this.deadlineBadgeClass(this.equipmentDeadlineSummary),
+
           },
           {
             label: 'Scadenze clienti',
@@ -1480,7 +1486,7 @@ export class HomeAdminComponent implements OnInit, OnDestroy {
             action: () => this.navigateToCustomerDeadlines(),
             desktopPath: 'customer-deadlines',
             badgeCount: () => this.deadlineBadgeCount(this.customerDeadlineSummary),
-            badgeClass: () => this.deadlineBadgeClass(this.customerDeadlineSummary),
+
           },
           {
             label: this.getCustomerAssetDeadlinesLabel(),
@@ -1490,7 +1496,7 @@ export class HomeAdminComponent implements OnInit, OnDestroy {
             action: () => this.navigateToCustomerAssetDeadlines(),
             desktopPath: 'customer-asset-deadlines',
             badgeCount: () => this.deadlineBadgeCount(this.customerAssetDeadlineSummary),
-            badgeClass: () => this.deadlineBadgeClass(this.customerAssetDeadlineSummary),
+
           },
           {
             label: 'Scadenze interne',
@@ -1500,7 +1506,7 @@ export class HomeAdminComponent implements OnInit, OnDestroy {
             action: () => this.navigateToInternalDeadlines(),
             desktopPath: 'internal-deadlines',
             badgeCount: () => this.deadlineBadgeCount(this.internalDeadlineSummary),
-            badgeClass: () => this.deadlineBadgeClass(this.internalDeadlineSummary),
+
           },
         ],
       },
@@ -2040,19 +2046,7 @@ export class HomeAdminComponent implements OnInit, OnDestroy {
   }
 
   categoryBadgeClass(category: HomeCategory): string {
-    if (category.id !== 'operativo') return 'badge bg-danger ms-1';
-    const summaries = [
-      this.employeeDeadlineSummary,
-      this.vehicleDeadlineSummary,
-      this.equipmentDeadlineSummary,
-      this.customerDeadlineSummary,
-      this.internalDeadlineSummary,
-    ];
-    return this.deadlineBadgeClassFromCounts(
-      summaries.reduce((total, summary) => total + summary.expiredCount, 0),
-      summaries.reduce((total, summary) => total + summary.warningCount, 0),
-      summaries.reduce((total, summary) => total + summary.pendingCount, 0),
-    );
+    return this.badges.classFor(this.visibleHomeButtons(category).flatMap(button => this.buttonBadgeSources(button)));
   }
 
   buttonBadgeCount(button: HomeButton): number {
@@ -2060,18 +2054,34 @@ export class HomeAdminComponent implements OnInit, OnDestroy {
   }
 
   buttonBadgeClass(button: HomeButton): string {
-    return button.badgeClass?.() || 'badge bg-danger ms-1';
+    return this.badges.classFor(this.buttonBadgeSources(button));
   }
 
-  deadlineBadgeClass(summary: DeadlineSummary): string {
-    return this.deadlineBadgeClassFromCounts(summary.expiredCount, summary.warningCount, summary.pendingCount);
-  }
-
-  private deadlineBadgeClassFromCounts(expiredCount: number, warningCount: number, pendingCount: number): string {
-    if (expiredCount > 0) return 'alert-badge alert-badge-expired';
-    if (warningCount > 0) return 'alert-badge alert-badge-warning';
-    if (pendingCount > 0) return 'alert-badge alert-badge-pending';
-    return 'alert-badge';
+  private buttonBadgeSources(button: HomeButton): BadgeSource[] {
+    const source = (category: string, count: number): BadgeSource => ({ category, count });
+    switch (button.desktopPath) {
+      case 'listCustomer': return [source('NOTES', this.noteUnread.typeTotal('customer')), source('WORKPLACE_ISSUES', this.workplaceIssueCount)];
+      case 'quotesHome': return [source('NOTES', this.noteUnread.typeTotal('quote')), source('QUOTES', this.pendingQuoteReviews)];
+      case 'candidates': return [source('NOTES', this.noteUnread.typeTotal('candidate')), source('CANDIDATES', this.candidatiNonCompletati)];
+      case 'gestioneemployees': return [source('NOTES', this.noteUnread.typeTotal('employee'))];
+      case 'customerTickets': return [source('CUSTOMER_TICKETS', this.customerTicketCount)];
+      case 'employee-contracts': return [source('EMPLOYEE_CONTRACTS', this.pendingEmployeeContractReviews)];
+      case 'gestionepermessi': return [source('EMPLOYEE_PERMITS', this.permessiInAttesa)];
+      case 'email': return [source('EMAIL', this.emailUnreadCount), source('EMAIL_CONNECTION', this.emailAccountIssueCount)];
+      case 'invoices': return [source('INVOICES', this.buttonBadgeCount(button))];
+      case 'internal-warehouse': {
+        const tab = button.queryParams?.['tab'];
+        const category = tab === 'list' ? 'INTERNAL_WAREHOUSE_LOW_STOCK' : tab === 'requests' ? 'INTERNAL_WAREHOUSE_REQUESTS' : 'WAREHOUSE_ORDERS';
+        return [source(category, this.buttonBadgeCount(button))];
+      }
+      case 'employee-deadlines': return [source('EMPLOYEE_DEADLINES', this.buttonBadgeCount(button))];
+      case 'vehicle-deadlines': return [source('VEHICLE_DEADLINES', this.buttonBadgeCount(button))];
+      case 'equipment-deadlines': return [source('EQUIPMENT_DEADLINES', this.buttonBadgeCount(button))];
+      case 'customer-deadlines': return [source('CUSTOMER_DEADLINES', this.buttonBadgeCount(button))];
+      case 'customer-asset-deadlines': return [source('CUSTOMER_ASSET_DEADLINES', this.buttonBadgeCount(button))];
+      case 'internal-deadlines': return [source('INTERNAL_DEADLINES', this.buttonBadgeCount(button))];
+      default: return [source('GENERAL', this.buttonBadgeCount(button))];
+    }
   }
 
   deadlineBadgeCount(summary: DeadlineSummary): number {
