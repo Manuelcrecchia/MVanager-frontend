@@ -62,6 +62,7 @@ export class QuotesHomeComponent implements OnDestroy {
     complete: string;
     isLocked?: boolean;
     acceptanceStatus?: string | null;
+    withdrawalReceivedAt?: string | null;
     signaturePresent?: boolean;
     needsOfficeReview?: boolean;
     officeConfirmedAt?: string | null;
@@ -76,6 +77,7 @@ export class QuotesHomeComponent implements OnDestroy {
     complete: string;
     isLocked?: boolean;
     acceptanceStatus?: string | null;
+    withdrawalReceivedAt?: string | null;
     signaturePresent?: boolean;
     needsOfficeReview?: boolean;
     officeConfirmedAt?: string | null;
@@ -302,6 +304,7 @@ export class QuotesHomeComponent implements OnDestroy {
       | {
           numeroPreventivo: string;
           acceptanceStatus?: string | null;
+    withdrawalReceivedAt?: string | null;
           signaturePresent?: boolean;
           needsOfficeReview?: boolean;
           officeConfirmedAt?: string | null;
@@ -329,6 +332,7 @@ export class QuotesHomeComponent implements OnDestroy {
   reviewSignedQuoteAndCreateCustomer(quote: {
     numeroPreventivo: string;
     acceptanceStatus?: string | null;
+    withdrawalReceivedAt?: string | null;
     signaturePresent?: boolean;
     needsOfficeReview?: boolean;
     officeConfirmedAt?: string | null;
@@ -370,6 +374,9 @@ export class QuotesHomeComponent implements OnDestroy {
           `Accettazione/firma: ${dateTime(evidence.acceptedAt)}`,
           `Firmatario: ${value(evidence.acceptedByName)}`,
           `Email firmatario: ${value(evidence.acceptedByEmail)}`,
+          `Recesso ricevuto: ${dateTime(evidence.withdrawal?.receivedAt)}`,
+          `Dichiarazione: ${value(evidence.withdrawal?.declaration)}`,
+          `Ricevuta recesso inviata: ${evidence.withdrawal?.receiptSent ? 'Sì' : 'Non presente o in attesa'}`,
           `Telefono firmatario: ${value(evidence.acceptedByPhone)}`,
           `IP invio: ${value(evidence.requestIp)}`,
           `IP accettazione: ${value(evidence.acceptanceIp)}`,
@@ -416,6 +423,7 @@ export class QuotesHomeComponent implements OnDestroy {
           ['Apertura link', dateTime(evidence.viewedAt)], ['OTP inviata', dateTime(evidence.otpSentAt)],
           ['OTP verificata', dateTime(evidence.otpVerifiedAt)], ['Accettazione/firma', dateTime(evidence.acceptedAt)],
           ['Firmatario', value(evidence.acceptedByName)], ['Email firmatario', value(evidence.acceptedByEmail)],
+          ['Recesso ricevuto', dateTime(evidence.withdrawal?.receivedAt)], ['Dichiarazione di recesso', value(evidence.withdrawal?.declaration)],
           ['Telefono firmatario', value(evidence.acceptedByPhone)], ['IP invio', value(evidence.requestIp)],
           ['IP accettazione', value(evidence.acceptanceIp)], ['Dispositivo accettazione', value(evidence.acceptanceUserAgent)],
           ['Hash SHA-256 PDF', value(evidence.quoteHashSha256)],

@@ -1,0 +1,86 @@
+<div class="standard-management-page customer-emails-page">
+  <header class="mv-entity-toolbar">
+    <div class="mv-entity-toolbar__title"><h1>Avvisi email area clienti</h1></div>
+    <div class="mv-entity-toolbar__controls">
+      <button class="btn mv-toolbar-back" type="button" (click)="back()">← Torna indietro</button>
+    </div>
+  </header>
+
+  <div class="emails-content">
+    <section class="emails-panel emails-intro" aria-labelledby="emails-info-title">
+      <span class="emails-info-icon" aria-hidden="true"><i class="fas fa-envelope-open-text"></i></span>
+      <div>
+        <h2 id="emails-info-title">Gli avvisi ai tuoi clienti, sotto controllo</h2>
+        <p>Ogni invio richiede la conferma di un amministratore autorizzato. Le email contengono un avviso e il collegamento al portale, dove restano i contenuti.</p>
+        <details>
+          <summary>Come funzionano gli avvisi</summary>
+          <p>Gli avvisi usano il mittente aziendale predefinito. In Impostazioni invio email → Email avvisi area clienti puoi scegliere un mittente dedicato.</p>
+          <p>La verifica dei nuovi documenti autorizzati viene eseguita ogni minuto. Nessuna email parte automaticamente: ogni avviso richiede il Sì di un amministratore autorizzato. I documenti già presenti alla prima attivazione non generano avvisi retroattivi.</p>
+        </details>
+      </div>
+    </section>
+
+    <section class="emails-panel emails-list-panel" aria-labelledby="emails-list-title" [attr.aria-busy]="loading">
+      <div class="emails-list-heading">
+        <div>
+          <h2 id="emails-list-title">Elenco avvisi</h2>
+          <p class="emails-count" *ngIf="!loading&&!error">{{rows.length}} {{rows.length===1?'avviso visualizzato':'avvisi visualizzati'}}</p>
+        </div>
+        <div class="emails-filters">
+          <div class="emails-status-filter">
+            <label for="email-status">Stato dell’invio</label>
+            <select id="email-status" class="form-select" [(ngModel)]="status" (ngModelChange)="load()" [disabled]="busy||loading">
+              <option value="">Tutti gli stati</option>
+              <option value="pending">Da confermare</option>
+              <option value="sending">Invio in corso</option>
+              <option value="sent">Inviato</option>
+              <option value="failed">Non riuscito</option>
+              <option value="skipped">Non inviato</option>
+            </select>
+          </div>
+          <button class="btn emails-refresh" type="button" (click)="load()" [disabled]="busy||loading">
+            <i class="fas fa-sync-alt" aria-hidden="true"></i> Aggiorna elenco
+          </button>
+        </div>
+      </div>
+
+      <p *ngIf="error" class="alert alert-danger" role="alert">{{error}}</p>
+      <p *ngIf="notice" class="alert alert-success" role="status">{{notice}}</p>
+
+      <div *ngIf="loading" class="emails-empty" role="status">
+        <i class="fas fa-circle-notch fa-spin" aria-hidden="true"></i>
+        <p>Caricamento degli avvisi…</p>
+      </div>
+      <div *ngIf="!loading&&!error&&!rows.length" class="emails-empty" role="status">
+        <i class="far fa-envelope" aria-hidden="true"></i>
+        <h3>Nessun avviso presente</h3>
+        <p>{{status?'Non ci sono avvisi con lo stato selezionato.':'Gli avvisi dell’area clienti saranno elencati qui.'}}</p>
+      </div>
+
+      <div class="emails-list" *ngIf="!loading&&!error&&rows.length">
+        <article class="email-row" *ngFor="let row of rows;trackBy:trackById">
+          <div class="email-type-icon" aria-hidden="true">
+            <i class="fas" [ngClass]="row.type==='document'?'fa-file-alt':row.type==='communication'?'fa-envelope':'fa-comments'"></i>
+          </div>
+          <div class="email-details">
+            <h3>{{typeLabel(row.type)}}</h3>
+            <p class="email-customer">Cliente {{global.customerNumber(row.numeroCliente)}}</p>
+            <div class="email-meta">
+              <span><i class="far fa-clock" aria-hidden="true"></i> {{row.createdAt|date:'dd/MM/yyyy HH:mm'}}</span>
+              <span>Tentativi: {{row.attempts}}</span>
+            </div>
+            <p *ngIf="row.lastError" class="email-message" [class.email-error]="row.status==='failed'"><i class="fas fa-info-circle" aria-hidden="true"></i> {{row.lastError}}</p>
+          </div>
+          <div class="email-actions">
+            <span class="email-status" [ngClass]="'email-status--'+row.status">
+              <span class="email-status-dot" aria-hidden="true"></span>{{statusLabel(row.status)}}
+            </span>
+            <button *ngIf="row.status==='failed'||row.status==='pending'" class="btn email-confirm" type="button" (click)="retry(row.id)" [disabled]="busy||loading">
+              Conferma invio <i class="fas fa-arrow-right" aria-hidden="true"></i>
+            </button>
+          </div>
+        </article>
+      </div>
+    </section>
+  </div>
+</div>

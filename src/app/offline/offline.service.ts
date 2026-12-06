@@ -638,6 +638,7 @@ export class OfflineService {
       const message = String(this.errorPayload(error)?.error || 'Il server ha rifiutato il salvataggio. Correggi i dati e salva nuovamente.');
       row.error = message;
       await this.store.saveFailure(row, leaseToken, foreground);
+      if (foreground && this.errorPayload(error)?.code === 'DOCUMENT_NAME_CONFLICT') { this.clearRejectionNotice(); return; }
       this.rejectionNotice = message;
       this.notice.next(message);
       return;

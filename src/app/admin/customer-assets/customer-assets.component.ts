@@ -7,7 +7,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { GlobalService } from '../../service/global.service';
 
-interface CustomerOption { numeroCliente: string; label: string; }
+interface CustomerOption { numeroCliente: string; numeroClienteDisplay?: string; publicNumber?: string; label: string; }
 interface CustomerAssetAttachment { id: string; originalName: string; storedName?: string; size?: number; uploadedAt?: string; fieldKey?: string | null; }
 interface CustomerAsset { id: number; numeroCliente: string; customerLabel?: string; typeKey?: string; customFields?: string | Record<string, any>; code?: string; displayIdentifier?: string; name: string; serialNumber?: string | null; location?: string | null; description?: string | null; attachments?: CustomerAssetAttachment[] | string; active: boolean; }
 interface CustomerAssetGroup { id: string; label: string; assets: CustomerAsset[]; }
@@ -107,7 +107,7 @@ export class CustomerAssetsComponent implements OnInit {
     const query = this.customerSearch.trim().toLocaleLowerCase();
     const matches = !query
       ? this.customers
-      : this.customers.filter((customer) => `${customer.label} ${customer.numeroCliente}`.toLocaleLowerCase().includes(query));
+      : this.customers.filter((customer) => `${customer.label} ${customer.numeroCliente} ${this.global.customerNumber(customer)}`.toLocaleLowerCase().includes(query));
     return matches.slice(0, 12);
   }
   ngOnInit(): void {
@@ -170,14 +170,14 @@ load(silent = false): void {
       ? JSON.parse(asset.attachments || '[]')
       : (asset.attachments || []);
     this.form = { ...this.emptyForm(), ...asset, attachments: [], attachmentFiles: {}, existingAttachments, removedAttachmentIds: [], customFields: typeof asset.customFields === 'string' ? JSON.parse(asset.customFields || '{}') : (asset.customFields || {}) };
-    this.customerSearch = asset.customerLabel ? `${asset.customerLabel} · ${asset.numeroCliente}` : asset.numeroCliente;
+    this.customerSearch = asset.customerLabel ? `${asset.customerLabel} · ${this.global.customerNumber(asset.numeroCliente)}` : this.global.customerNumber(asset.numeroCliente);
     this.applyInterventionSuggestions();
     this.showForm = true;
   }
   onCustomerSearch(): void { this.form.numeroCliente = ''; this.customerMenuOpen = true; }
   selectCustomer(customer: CustomerOption): void {
     this.form.numeroCliente = customer.numeroCliente;
-    this.customerSearch = `${customer.label} · ${customer.numeroCliente}`;
+    this.customerSearch = `${customer.label} · ${this.global.customerNumber(customer)}`;
     this.customerMenuOpen = false;
   }
   selectCustomerByNumber(numeroCliente: string): void {
@@ -483,7 +483,7 @@ load(silent = false): void {
       removedAttachmentIds: [...(asset.removedAttachmentIds || [])],
     };
     const customer = this.customers.find((item) => String(item.numeroCliente) === String(asset.numeroCliente));
-    this.customerSearch = customer ? `${customer.label} · ${customer.numeroCliente}` : String(asset.numeroCliente || '');
+    this.customerSearch = customer ? `${customer.label} · ${this.global.customerNumber(customer)}` : String(asset.numeroCliente || '');
     this.error = '';
   }
   pendingAssetLabel(asset: any): string {

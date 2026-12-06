@@ -1,6 +1,6 @@
 import { Directive, ElementRef, HostListener, Renderer2, forwardRef } from '@angular/core';
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
-import { formatMappedDecimal } from './mapped-amount';
+import { formatMappedDecimal, parseMappedNumericText } from './mapped-amount';
 
 @Directive({
   selector: 'input[appMappedAmount]',
@@ -14,6 +14,7 @@ import { formatMappedDecimal } from './mapped-amount';
 export class MappedAmountDirective implements ControlValueAccessor {
   private onChange: (value: string) => void = () => {};
   private onTouched: () => void = () => {};
+  private editing = false;
 
   constructor(
     private input: ElementRef<HTMLInputElement>,
@@ -21,6 +22,13 @@ export class MappedAmountDirective implements ControlValueAccessor {
   ) {}
 
   writeValue(value: unknown): void {
+    const current = this.input.nativeElement.value;
+    if (this.editing) {
+      if (String(value ?? '') === current) return;
+      const currentAmount = parseMappedNumericText(current);
+      const incomingAmount = parseMappedNumericText(String(value ?? ''));
+      if (Number.isFinite(currentAmount) && currentAmount === incomingAmount) return;
+    }
     this.renderer.setProperty(this.input.nativeElement, 'value', formatMappedDecimal(value));
   }
 
@@ -41,8 +49,14 @@ export class MappedAmountDirective implements ControlValueAccessor {
     this.onChange(value);
   }
 
+  @HostListener('focus')
+  handleFocus(): void {
+    this.editing = true;
+  }
+
   @HostListener('blur')
   handleBlur(): void {
+    this.editing = false;
     this.writeValue(this.input.nativeElement.value);
     this.onTouched();
   }

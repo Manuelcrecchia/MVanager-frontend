@@ -30,6 +30,28 @@ export class ListCustomerComponent {
   private directoryRequestId = 0;
   private searchTimer?: ReturnType<typeof setTimeout>;
   private workplaceRequest?: Subscription;
+  private workplaceRefreshTimer?: ReturnType<typeof setTimeout>;
+  private destroyed = false;
+  workplaceIssuesError = '';
+  workplaceVerificationRunning = false;
+  workplaceServiceUnavailable = false;
+  availableCustomerTypes: string[] = [];
+  selectedCustomerTypes: string[] = [];
+
+  get customerTypeOptions(): { key: string; label: string }[] {
+    const labels = new Map((this.globalService.getQuoteTypes?.() || []).map(type => [type.key, type.label]));
+    const types = this.pagedList ? this.availableCustomerTypes : [...new Set(this.customers.map(row => String(row.tipoCliente || '').trim()))];
+    return types.map(key => ({ key, label: labels.get(key) || key || 'Tipo non indicato' }));
+  }
+  get selectedFilterCount(): number { return this.selectedCustomerTypes.length + (this.onlyWorkplaceIssues ? 1 : 0); }
+  trackCustomerType(_index: number, type: { key: string }): string { return type.key; }
+  toggleCustomerType(type: string, selected: boolean): void {
+    this.selectedCustomerTypes = selected ? [...new Set([...this.selectedCustomerTypes, type])] : this.selectedCustomerTypes.filter(value => value !== type);
+    this.changeCustomerFilters();
+  }
+  changeCustomerFilters(): void { this.page = 1; this.applyCustomerSearch(); }
+  clearCustomerFilters(): void { this.selectedCustomerTypes = []; this.onlyWorkplaceIssues = false; this.changeCustomerFilters(); }
+
   get customerPageCount(): number { return Math.max(1, Math.ceil(this.customerResultCount / this.pageSize)); }
   get visibleCustomers(): any[] { return this.pagedList ? this.customersFrEnd : this.customersFrEnd.slice((this.page-1)*this.pageSize,this.page*this.pageSize); }
   get customerResultCount(): number { return this.pagedList ? this.filteredCustomers : this.customersFrEnd.length; }
@@ -49,15 +71,30 @@ export class ListCustomerComponent {
   onlyWorkplaceIssues = false;
   get workplaceIssueCount(): number { return Object.keys(this.workplaceIssues).length; }
   loadWorkplaceIssues(): void {
-    if (this.consultation || !this.globalService.hasTenantFeature('stamping')) return;
+    clearTimeout(this.workplaceRefreshTimer);
+    if (this.destroyed || this.consultation || !this.globalService.hasTenantFeature('stamping')) {
+      this.workplaceIssues = {}; this.workplaceVerificationRunning = false; this.workplaceServiceUnavailable = false; this.workplaceIssuesError = ''; return;
+    }
     this.workplaceRequest?.unsubscribe();
-    this.workplaceRequest = this.http.get<{issues: ListCustomerComponent['workplaceIssues']}>(this.globalService.url + 'customers/workplace-issues').subscribe({
+    const token = this.globalService.token;
+    const schedule = (running: boolean) => { if (!this.destroyed) this.workplaceRefreshTimer = setTimeout(() => this.loadWorkplaceIssues(), running ? 2000 : 30000); };
+    this.workplaceRequest = this.http.get<{issues: ListCustomerComponent['workplaceIssues']; verification?: { running: boolean; serviceUnavailable?: boolean }}>(this.globalService.url + 'customers/workplace-issues').subscribe({
       next: value => {
+        if (this.destroyed || token !== this.globalService.token) return;
+        const changed = JSON.stringify(this.workplaceIssues) !== JSON.stringify(value.issues || {});
         this.workplaceIssues = value.issues || {};
-        const wasFiltering = this.onlyWorkplaceIssues;
-        if (!this.workplaceIssueCount) this.onlyWorkplaceIssues = false;
-        if (!this.pagedList || wasFiltering) this.applyCustomerSearch();
-      }, error: () => {},
+        this.workplaceIssuesError = '';
+        this.workplaceVerificationRunning = value.verification?.running === true;
+        this.workplaceServiceUnavailable = value.verification?.serviceUnavailable === true;
+        if (changed && this.onlyWorkplaceIssues) this.applyCustomerSearch();
+        schedule(this.workplaceVerificationRunning);
+      },
+      error: () => {
+        if (this.destroyed || token !== this.globalService.token) return;
+        this.workplaceVerificationRunning = false;
+        this.workplaceIssuesError = 'Verifica degli indirizzi temporaneamente non disponibile. Gli avvisi mostrati potrebbero non essere aggiornati.';
+        schedule(false);
+      },
     });
   }
   get consultation(): boolean {
@@ -122,12 +159,16 @@ export class ListCustomerComponent {
       showArchived: this.showArchived,
       openCustomers: new Set(this.openCustomers),
       page: this.page,
+      selectedCustomerTypes: [...this.selectedCustomerTypes],
+      onlyWorkplaceIssues: this.onlyWorkplaceIssues,
     }), filters => {
       this.customerSearch = filters.customerSearch;
       this.customerSort = filters.customerSort;
       this.showArchived = filters.showArchived;
       this.openCustomers = new Set(filters.openCustomers);
       this.page = filters.page || 1;
+      this.selectedCustomerTypes = [...(filters.selectedCustomerTypes || [])];
+      this.onlyWorkplaceIssues = filters.onlyWorkplaceIssues === true;
     }, !this.archiveReminderCustomerId);
     this.getCustomers();this.loadTicketCounts();
     if (this.consultation) return;
@@ -146,6 +187,7 @@ export class ListCustomerComponent {
   }
 
   ngOnDestroy(): void {
+    this.destroyed = true; clearTimeout(this.workplaceRefreshTimer);
     clearTimeout(this.searchTimer); this.directoryRequest?.unsubscribe(); this.directoryRequestId++;
     this.workplaceRequest?.unsubscribe();
     this.customerRealtimeSubscription?.unsubscribe();
@@ -214,10 +256,12 @@ export class ListCustomerComponent {
   }
 
   getCustomers(silent = false, updateIssues = true): void {
+    if (this.onlyWorkplaceIssues && !this.globalService.hasTenantFeature('stamping')) this.onlyWorkplaceIssues = false;
     clearTimeout(this.searchTimer); this.directoryRequest?.unsubscribe();
     const requestId = ++this.directoryRequestId, token = this.globalService.token;
     const params = new URLSearchParams({page:String(this.page),pageSize:String(this.pageSize),search:this.customerSearch,sort:this.customerSort});
     if (this.showArchived) params.set('includeArchived','true');
+    if (this.selectedCustomerTypes.length) params.set('customerTypes', JSON.stringify(this.selectedCustomerTypes));
     if (this.onlyWorkplaceIssues && !this.showArchived) params.set('workplaceIssues','true');
     const url = this.globalService.url + 'customers/getAll?' + params;
     this.listLoading = true;
@@ -235,6 +279,7 @@ export class ListCustomerComponent {
             const data = JSON.parse(response);
             this.pagedList = !Array.isArray(data) && Array.isArray(data?.items);
             this.customers = this.pagedList ? data.items : Array.isArray(data) ? data : [];
+            if(this.pagedList) this.availableCustomerTypes = Array.isArray(data.customerTypes) ? data.customerTypes : [];
             if(this.pagedList){this.totalCustomers=data.total;this.filteredCustomers=data.filteredTotal;this.page=data.page;this.customersFrEnd=this.customers;}
             else this.applyCustomerSearch();
             if(updateIssues) this.loadWorkplaceIssues();
@@ -255,6 +300,7 @@ export class ListCustomerComponent {
   toggleShowArchived(): void {
     this.page = 1;
     this.showArchived = !this.showArchived;
+    if (this.showArchived) this.onlyWorkplaceIssues = false;
     if (!this.showArchived && this.archiveReminderCustomerId) {
       this.archiveReminderCustomerId = '';
       this.customerSearch = '';
@@ -271,9 +317,8 @@ export class ListCustomerComponent {
   }
 
   private filterWorkplaceIssues(customers: any[]): any[] {
-    return this.onlyWorkplaceIssues && !this.showArchived
-      ? customers.filter(customer => this.workplaceIssues[String(customer.numeroCliente)]?.length)
-      : customers;
+    return customers.filter(customer => (!this.selectedCustomerTypes.length || this.selectedCustomerTypes.includes(String(customer.tipoCliente || '').trim())) &&
+      (!this.onlyWorkplaceIssues || this.showArchived || !!this.workplaceIssues[String(customer.numeroCliente)]?.length));
   }
 
   searchNumeroCliente(v: string): void {

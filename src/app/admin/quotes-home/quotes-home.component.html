@@ -74,6 +74,7 @@
             >
               Firmato
             </span>
+            <span *ngIf="quote.withdrawalReceivedAt" class="badge bg-danger ms-2">Recesso ricevuto</span>
             <span
               *ngIf="quote.needsOfficeReview"
               class="badge bg-danger ms-2" mvBadgePriority="QUOTES"

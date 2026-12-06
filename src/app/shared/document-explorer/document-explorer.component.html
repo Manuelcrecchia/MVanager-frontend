@@ -4,7 +4,7 @@
       <button type="button" class="icon-button" [disabled]="!path || operationBusy" (click)="goUp()" title="Cartella superiore" aria-label="Cartella superiore"><mat-icon>arrow_upward</mat-icon></button>
       <nav aria-label="Percorso cartella" class="breadcrumbs">
         <button type="button" (click)="goTo('')" [disabled]="operationBusy" [attr.aria-current]="!path ? 'page' : null"><mat-icon>home</mat-icon>{{ rootLabel }}</button>
-        <ng-container *ngFor="let crumb of breadcrumbs; let last = last">
+        <ng-container *ngFor="let crumb of breadcrumbs; trackBy: trackBreadcrumb; let last = last">
           <mat-icon class="chevron">chevron_right</mat-icon><button type="button" (click)="goTo(crumb.path)" [disabled]="operationBusy" [attr.aria-current]="last ? 'page' : null">{{ crumb.name }}</button>
         </ng-container>
       </nav>
@@ -14,6 +14,7 @@
   <div class="commands">
     <div class="command-group">
       <button type="button" class="primary-button" *ngIf="writable" (click)="fileInput.click()" [disabled]="operationBusy"><mat-icon>upload</mat-icon>{{ uploading ? 'Caricamento…' : 'Carica documenti' }}</button>
+      <button type="button" *ngIf="writable" (click)="folderInput.click()" [disabled]="operationBusy"><mat-icon>drive_folder_upload</mat-icon>Carica cartella</button>
       <button type="button" *ngIf="writable" (click)="beginFolder()" [disabled]="operationBusy"><mat-icon>create_new_folder</mat-icon>Nuova cartella</button>
       <button type="button" *ngIf="selected" (click)="perform('open')" [disabled]="operationBusy"><mat-icon>open_in_new</mat-icon>Apri</button>
     </div>
@@ -25,6 +26,9 @@
       </div>
     </div>
   </div>
+  <p *ngIf="uploadError" role="alert" class="folder-error">{{ uploadError }}</p>
+  <p *ngIf="readingDrop" role="status">Lettura di file e cartelle…</p>
+  <input #folderInput type="file" webkitdirectory multiple hidden [disabled]="!writable || operationBusy" (change)="chooseFiles($event)" />
   <form *ngIf="creatingFolder" class="new-folder" (ngSubmit)="submitFolder()">
     <mat-icon>create_new_folder</mat-icon>
     <label>Nome della nuova cartella<input #folderNameInput name="folderName" [(ngModel)]="folderName" autocomplete="off" maxlength="150" (keydown.escape)="cancelFolder(); $event.preventDefault()" /></label>

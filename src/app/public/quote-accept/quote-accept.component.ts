@@ -15,7 +15,12 @@ interface QuoteAcceptanceMeta {
   totalAmountLabel?: string;
 }
 
+interface SigningDeclaration { id:string; kind:string; text:string; required:boolean; clauseReferences:string; linkUrl:string; linkLabel:string; linkVersion:string; accepted?:boolean; }
 interface QuoteAcceptancePayload {
+  withdrawalEnabled?: boolean;
+  withdrawal?: {quoteNumber:string;enabled:boolean;canWithdraw:boolean;expiresAt:string|null;receivedAt:string|null;declaration:string;signerName:string;receiptEmail:string;receiptSent:boolean;expiresAtLabel:string;receivedAtLabel:string;signedAtLabel:string};
+  declarations?: SigningDeclaration[];
+  signingEvidence?: {declarations:SigningDeclaration[];signerName:string;signerRole:string;choicesHashSha256:string;approvedAt:string;signedAt:string};
   tenantId: string;
   companyName: string;
   token: string;
@@ -59,6 +64,9 @@ export class QuoteAcceptComponent implements OnInit {
   acceptance: QuoteAcceptancePayload | null = null;
   token = '';
   loading = true;
+  withdrawalOpen = false;
+  withdrawing = false;
+  withdrawalName = '';
   submitting = false;
   errorMessage = '';
   successMessage = '';
@@ -68,6 +76,8 @@ export class QuoteAcceptComponent implements OnInit {
   otpRequested = false;
   otpVerified = false;
   otpBusy = false;
+  answers: Record<string,boolean> = {};
+  signerName = ''; signerRole = ''; sessionToken = ''; approvalToken = ''; choicesHash = '';
   acceptTerms = false;
   privacyAcknowledged = false;
   pdfUrl = '';
@@ -87,6 +97,7 @@ export class QuoteAcceptComponent implements OnInit {
   ngOnInit(): void {
     this.route.paramMap.subscribe((params) => {
       this.token = String(params.get('token') || '').trim();
+      this.answers = {}; this.signerName = ''; this.signerRole = ''; this.resetVerification();
       this.acceptTerms = false;
       this.privacyAcknowledged = false;
       this.successMessage = '';
@@ -103,6 +114,26 @@ export class QuoteAcceptComponent implements OnInit {
       }
 
       this.loadAcceptance();
+    });
+  }
+
+  openWithdrawal(): void {
+    if (!this.acceptance?.withdrawal?.canWithdraw) return;
+    this.withdrawalName = this.acceptance.withdrawal.signerName;
+    this.withdrawalOpen = true;
+    this.errorMessage = '';
+  }
+
+  confirmWithdrawal(): void {
+    if (this.withdrawing || !this.acceptance?.withdrawal?.canWithdraw) return;
+    if (this.withdrawalName.trim().length < 2) { this.errorMessage = 'Indica nome e cognome.'; return; }
+    this.withdrawing = true;
+    this.errorMessage = '';
+    this.http.post<{acceptance:QuoteAcceptancePayload;message:string}>(this.buildApiUrl('/withdraw'), {
+      confirmed: true, signerName: this.withdrawalName.trim(), receiptEmail: this.acceptance.withdrawal.receiptEmail,
+    }, {params:this.getTenantParams()}).subscribe({
+      next: result => {this.acceptance=result.acceptance;this.withdrawalOpen=false;this.withdrawing=false;this.successMessage=result.message;},
+      error: error => {this.withdrawing=false;this.errorMessage=error?.error?.error || 'Invio non riuscito. Riprova o contatta direttamente l’azienda.';},
     });
   }
 
@@ -218,8 +249,7 @@ export class QuoteAcceptComponent implements OnInit {
     this.submitting = true;
 
     const body = {
-      acceptTerms: this.acceptTerms ? 'yes' : 'no',
-      privacyAcknowledged: this.privacyAcknowledged ? 'yes' : 'no',
+      ...this.choiceBody(), sessionToken:this.sessionToken, approvalToken:this.approvalToken,
       signatureDataUrl,
       tenantId: this.getPublicTenant(),
     };
@@ -249,41 +279,35 @@ export class QuoteAcceptComponent implements OnInit {
       });
   }
 
+  get declarations():SigningDeclaration[]{return this.acceptance?.declarations || [];}
+  get specificApprovals():SigningDeclaration[]{return this.declarations.filter(item=>item.kind==='specific_approval'&&this.answers[item.id]);}
+  get hasVerifiedChoices():boolean{return this.otpVerified&&!!this.approvalToken;}
+  private choiceBody(){return {answers:{...this.answers},signerName:this.signerName.trim(),signerRole:this.signerRole.trim(),tenantId:this.getPublicTenant()};}
+  resetVerification():void{this.otpVerified=false;this.otpRequested=false;this.otp='';this.sessionToken='';this.approvalToken='';this.choicesHash='';this.showSignaturePad=false;this.hasSignature=false;}
+  choicesChanged():void{if(this.otpRequested||this.otpVerified){this.resetVerification();this.successMessage='Scelte modificate: confermale richiedendo un nuovo codice.';}}
   requestOtp(): void {
-    if (this.otpBusy || !this.isPending) return;
-    this.otpBusy = true;
-    this.errorMessage = '';
-    this.http.post<{ message: string }>(this.buildApiUrl('/requestOtp'), { tenantId: this.getPublicTenant() }, { params: this.getTenantParams() })
-      .subscribe({
-        next: (response) => { this.otpRequested = true; this.otpBusy = false; this.successMessage = response.message; },
-        error: (err) => {
-          this.otpBusy = false;
-          if (err?.status === 429) {
-            this.otpRequested = true;
-            this.errorMessage = 'Hai già ricevuto un codice: inseriscilo qui sotto. Il reinvio sarà disponibile tra un minuto.';
-            return;
-          }
-          this.errorMessage = this.parseServerError(err);
-        },
-      });
+    const validation=this.validateChoices();if(validation){this.errorMessage=validation;return;}
+    if(this.otpBusy||!this.isPending)return;
+    this.otpBusy=true;this.errorMessage='';
+    this.http.post<{message:string;sessionToken:string;choicesHash:string}>(this.buildApiUrl('/requestOtp'),this.choiceBody(),{params:this.getTenantParams()}).subscribe({
+      next:response=>{this.otpRequested=true;this.otpVerified=false;this.approvalToken='';this.sessionToken=response.sessionToken;this.choicesHash=response.choicesHash;this.otpBusy=false;this.successMessage=response.message;},
+      error:err=>{this.otpBusy=false;this.errorMessage=this.parseServerError(err);}
+    });
   }
-
-  startVerification(): void {
-    if (!this.acceptTerms || !this.privacyAcknowledged) {
-      this.errorMessage = 'Per continuare, conferma prima il preventivo e la presa visione dell’informativa privacy.';
-      return;
-    }
-    this.requestOtp();
-  }
-
+  startVerification():void{this.requestOtp();}
   verifyOtp(): void {
-    if (this.otpBusy || !/^\d{6}$/.test(this.otp)) { this.errorMessage = 'Inserisci il codice di 6 cifre ricevuto via email.'; return; }
-    this.otpBusy = true;
-    this.http.post<{ message: string }>(this.buildApiUrl('/verifyOtp'), { otp: this.otp, tenantId: this.getPublicTenant() }, { params: this.getTenantParams() })
-      .subscribe({
-        next: (response) => { this.otpBusy = false; this.otpVerified = true; this.successMessage = response.message; },
-        error: (err) => { this.otpBusy = false; this.errorMessage = this.parseServerError(err); },
-      });
+    if(this.otpBusy||!/^\d{6}$/.test(this.otp)){this.errorMessage='Inserisci il codice di 6 cifre ricevuto via email.';return;}
+    this.otpBusy=true;
+    this.http.post<{message:string;approvalToken:string;choicesHash:string}>(this.buildApiUrl('/verifyOtp'),{...this.choiceBody(),otp:this.otp,sessionToken:this.sessionToken},{params:this.getTenantParams()}).subscribe({
+      next:response=>{this.otpBusy=false;this.otpVerified=true;this.approvalToken=response.approvalToken;this.choicesHash=response.choicesHash;this.otp='';this.errorMessage='';this.successMessage=response.message;},
+      error:err=>{this.otpBusy=false;this.errorMessage=this.parseServerError(err);if(err?.status===409||err?.status===403)this.resetVerification();}
+    });
+  }
+  private validateChoices():string{
+    if(this.signerName.trim().length<3)return 'Indica nome e cognome di chi firma.';
+    if(!this.declarations.length)return 'Ricarica il preventivo per visualizzare le dichiarazioni.';
+    if(this.declarations.some(item=>item.required&&!this.answers[item.id]))return 'Conferma tutte le dichiarazioni obbligatorie prima di procedere.';
+    return '';
   }
 
   private loadAcceptance(): void {
@@ -316,8 +340,9 @@ export class QuoteAcceptComponent implements OnInit {
     }
 
     this.acceptance = acceptance;
-    this.otpVerified = Boolean(acceptance.otpVerified);
-    this.otpRequested = Boolean(acceptance.otpSentAt) && !this.otpVerified;
+    this.resetVerification();
+    this.answers = Object.fromEntries((acceptance.declarations || []).map(item=>[item.id,false]));
+    this.otpRequested = false;
     this.showSignaturePad = false;
     this.hasSignature = !!acceptance.signaturePresent;
     this.drawing = false;
@@ -407,18 +432,8 @@ export class QuoteAcceptComponent implements OnInit {
     return /^[a-z0-9][a-z0-9_-]{1,79}$/.test(tenant) ? tenant : '';
   }
 
-  private validateAcceptanceForm(): string {
-    if (!this.acceptTerms) {
-      return "Per procedere devi confermare l'accettazione del preventivo.";
-    }
-
-    if (!this.privacyAcknowledged) {
-      return "Per procedere devi prendere visione dell'informativa privacy.";
-    }
-
-    if (!this.otpVerified) return 'Verifica prima il codice inviato via email.';
-
-    return '';
+  private validateAcceptanceForm():string{
+    return this.validateChoices() || (!this.hasVerifiedChoices?'Conferma le dichiarazioni con il codice ricevuto via email.':'');
   }
 
   private prepareSignatureCanvas(): void {

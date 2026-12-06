@@ -12,20 +12,7 @@
         <i class="fas fa-arrow-left"></i>
         <span>Torna indietro</span>
       </button>
-      <button
-        class="route-primary-btn"
-        type="button"
-        *ngIf="canUseRoutePlanning()"
-        (click)="generateAndApplyRoutePlan()"
-        [disabled]="routePlannerLoading || routePlannerAiLoading"
-      >
-        <i class="fas fa-route"></i>
-        {{ routePlannerLoading ? "Genero..." : "Genera giri" }}
-      </button>
-      <span class="route-feature-disabled" *ngIf="!canUseRoutePlanning()">
-        Giri non abilitati
-      </span>
-      <button class="save-hero-btn" type="button" (click)="finalSave()" [disabled]="isSaving || !appointments.length">
+<button class="save-hero-btn" type="button" (click)="finalSave()" [disabled]="isSaving || !appointments.length">
         <i class="fas fa-save"></i>
         {{ isSaving ? "Salvataggio…" : "Salva Turni" }}
       </button>
@@ -51,159 +38,7 @@
     </div>
   </section>
 
-  <section class="route-planner-panel" *ngIf="canUseRoutePlanning() && routePlannerOpen">
-    <div class="route-planner-panel__header">
-      <div>
-        <span>Assistente turni</span>
-        <strong>{{ routePlannerLoading ? "Generazione in corso" : "Giri automatici" }}</strong>
-        <small>{{ routePlannerAvailableEmployeesCount || employeeList.length }} dipendenti disponibili</small>
-      </div>
-    </div>
 
-    <div class="route-planner-status">
-      <p class="route-planner-note">{{ routePlannerMessage }}</p>
-      <p class="route-planner-applied" *ngIf="routePlannerApplyMessage">{{ routePlannerApplyMessage }}</p>
-      <div class="route-planner-warnings" *ngIf="routePlannerWarnings.length">
-        <span *ngFor="let warning of routePlannerWarnings">{{ warning }}</span>
-      </div>
-    </div>
-
-    <div class="route-ai-panel">
-      <div
-        class="route-ai-chat"
-        [class.route-ai-chat--loading]="routePlannerAiLoading || routePlannerLoading"
-      >
-        <div class="route-ai-chat__header">
-          <div>
-            <span>Assistente turni locale</span>
-            <strong>{{ routePlannerAiEngine }}</strong>
-          </div>
-          <div class="route-ai-loading-pill" *ngIf="routePlannerAiLoading || routePlannerLoading">
-            <span class="route-ai-spinner"></span>
-            {{ routePlannerAiLoading ? "Sto pensando" : "Rigenero" }}
-          </div>
-          <button
-            class="route-ai-clear"
-            type="button"
-            (click)="clearRoutePlannerAiPreferences()"
-            [disabled]="!routePlannerAiDirectives.length"
-            title="Togli preferenze temporanee"
-          >
-            <i class="fas fa-eraser"></i>
-          </button>
-        </div>
-        <div class="route-ai-context" *ngIf="routePlannerAiContextStop">
-          <span>{{ routePlannerAiContextStop.title }}</span>
-          <button type="button" (click)="clearRoutePlannerAiContext()" title="Togli contesto">
-            <i class="fas fa-times"></i>
-          </button>
-        </div>
-        <div class="route-ai-messages">
-          <p
-            *ngFor="let message of routePlannerAiMessages"
-            [class.route-ai-message--user]="message.role === 'user'"
-          >
-            {{ message.text }}
-          </p>
-          <div class="route-ai-loading-message" *ngIf="routePlannerAiLoading || routePlannerLoading" aria-live="polite">
-            <span class="route-ai-spinner"></span>
-            <div>
-              <strong>{{ routePlannerAiLoading ? "Assistente in risposta" : "Turni in aggiornamento" }}</strong>
-              <small>
-                {{ routePlannerAiLoading ? "Sto leggendo la richiesta..." : "Sto rigenerando e riapplicando i giri..." }}
-              </small>
-            </div>
-          </div>
-        </div>
-        <div class="route-ai-conflict-actions" *ngIf="routePlannerConflictActionButtons.length">
-          <button
-            *ngFor="let item of routePlannerConflictActionButtons"
-            class="route-ai-delete-selected"
-            style="width: auto; margin-right: 6px; color: var(--mv-blue-700); background: var(--mv-blue-100);"
-            type="button"
-            (click)="applyRoutePlannerConflictAction(item.action)"
-            [disabled]="routePlannerAiLoading || routePlannerLoading"
-            [title]="item.title"
-          >
-            <i class="fas" [ngClass]="item.icon"></i>
-            <span>{{ item.label }}</span>
-          </button>
-        </div>
-        <div class="route-ai-input">
-          <input
-            type="text"
-            [(ngModel)]="routePlannerAiInput"
-            (keyup.enter)="sendRoutePlannerAiMessage()"
-            [disabled]="routePlannerAiLoading || routePlannerLoading"
-            [placeholder]="(routePlannerAiLoading || routePlannerLoading) ? 'Attendi il caricamento...' : 'Es. evita Marco nei condomini'"
-          />
-          <button
-            type="button"
-            (click)="sendRoutePlannerAiMessage()"
-            [disabled]="routePlannerAiLoading || routePlannerLoading || !routePlannerAiInput.trim()"
-          >
-            <i class="fas fa-paper-plane"></i>
-          </button>
-        </div>
-      </div>
-
-      <div class="route-ai-preferences">
-        <div class="route-ai-preferences__header">
-          <span>Preferenze attive</span>
-          <div class="route-ai-preference-actions">
-            <button
-              type="button"
-              class="route-ai-delete-selected"
-              (click)="deleteSelectedRoutePlannerPreferences()"
-              [disabled]="!selectedRoutePlannerPreferenceCount || routePlannerDeletingPreferences || routePlannerLoading"
-              title="Cancella preferenze selezionate"
-            >
-              <i class="fas fa-trash-alt"></i>
-              <strong *ngIf="selectedRoutePlannerPreferenceCount">{{ selectedRoutePlannerPreferenceCount }}</strong>
-            </button>
-            <button
-              type="button"
-              class="route-ai-delete-selected"
-              (click)="deleteAllRoutePlannerPreferences()"
-              [disabled]="!visibleRoutePlannerPreferences.length || routePlannerDeletingPreferences || routePlannerLoading"
-              title="Cancella tutte le preferenze attive"
-            >
-              tutte
-            </button>
-          </div>
-        </div>
-        <div *ngIf="!visibleRoutePlannerPreferences.length" class="route-ai-empty">
-          Nessuna preferenza attiva.
-        </div>
-        <div class="route-ai-preference-list" *ngIf="visibleRoutePlannerPreferences.length">
-          <div
-            *ngFor="let preference of visibleRoutePlannerPreferences"
-            class="route-ai-preference-row"
-            [class.route-ai-chip--avoid]="preference.weight < 0"
-          >
-            <label class="route-ai-preference-check" title="Seleziona">
-              <input
-                type="checkbox"
-                [disabled]="routePlannerDeletingPreferences || routePlannerLoading"
-                [checked]="isRoutePlannerPreferenceSelected(preference)"
-                (change)="toggleRoutePlannerPreferenceSelection(preference, $any($event.target).checked)"
-              />
-            </label>
-            <span>{{ routePlannerPreferenceLabel(preference) }}</span>
-            <button
-              type="button"
-              class="route-ai-delete-one"
-              (click)="deleteRoutePlannerPreference(preference)"
-              [disabled]="routePlannerDeletingPreferences || routePlannerLoading"
-              title="Togli preferenza attiva"
-            >
-              <i class="fas fa-trash"></i>
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
-  </section>
 
   <div class="row shift-board">
     <!-- COLONNA SINISTRA -->
@@ -263,7 +98,7 @@
           <div class="shift-job-main">
             <div>
               <div class="job-title-row" *ngIf="!a.isExtra">
-                <strong>{{ a.title }}</strong>
+                <strong>{{ a.title }}</strong> <span class="badge bg-light text-dark" [style.border-left]="'6px solid '+workCategoryColor(a)">{{ workCategoryLabel(a) }}</span>
                 <span class="badge bg-danger" *ngIf="a.customerAssetIntervention">
                   Intervento presidi · caposquadra obbligatorio
                 </span>
@@ -314,6 +149,7 @@
                   </ng-container>
                 </div>
 
+                <label *ngIf="a.selectedCustomerNumero">Categoria del lavoro<select [(ngModel)]="a.selectedCategoryKey" (ngModelChange)="extraCategoryChanged(a)" [ngModelOptions]="{standalone:true}" required><option value="">Seleziona categoria</option><option *ngFor="let category of extraCategories()" [value]="category.key">{{category.label}}</option></select></label>
                 <div *ngIf="a.selectedCustomerNumero" class="extra-customer-selected">
                   <span>
                     Cliente collegato

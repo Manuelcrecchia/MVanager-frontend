@@ -55,9 +55,7 @@ interface TenantBackendConfig {
   addressConfig?: TenantCustomerAddressConfig;
   contractConfig?: TenantContractConfig;
   employeeConfig?: TenantEmployeeConfig;
-  routePlanningConfig?: TenantRoutePlanningConfig;
   invoiceConfig?: TenantInvoiceConfig;
-  mapsConfig?: TenantMapsConfig;
   billingAccess?: TenantBillingAccess;
   workCompletionConfig?: TenantWorkCompletionConfig;
 }
@@ -350,12 +348,6 @@ export interface TenantEmployeeConfig {
   fields?: TenantEmployeeFieldConfig[];
 }
 
-export interface TenantRoutePlanningConfig {
-  minimizeSplitRejoins?: boolean;
-  splitPenaltyMinutes?: number | string | null;
-  rejoinPenaltyMinutes?: number | string | null;
-}
-
 export interface TenantInvoiceConfig {
   enabled?: boolean;
   issuer?: {
@@ -373,11 +365,6 @@ export interface TenantInvoiceConfig {
     type?: string;
     environment?: string;
   };
-}
-
-export interface TenantMapsConfig {
-  googleMapsApiKey?: string;
-  googleMapsMapId?: string;
 }
 
 @Injectable({
@@ -410,7 +397,7 @@ export class GlobalService {
   notifyDeadlineSummaryChanged(): void {
     this.deadlineSummaryChanged$.next();
   }
-  version = '8.1.4';
+  version = '8.1.5';
   private tenantConfig: TenantBackendConfig | null = null;
   private tenantConfigPromise: Promise<TenantBackendConfig | null> | null =
     null;
@@ -876,10 +863,6 @@ export class GlobalService {
     return this.tenantConfig?.employeeConfig || null;
   }
 
-  getTenantRoutePlanningConfig(): TenantRoutePlanningConfig | null {
-    return this.tenantConfig?.routePlanningConfig || null;
-  }
-
   getTenantCustomerAssetsConfig(): TenantCustomerAssetsConfig {
     return this.tenantConfig?.customerAssetsConfig || {};
   }
@@ -1103,22 +1086,6 @@ export class GlobalService {
     return {
       fields: Array.isArray(config.fields) ? config.fields : [],
       signatureEmailSource: String(config.signatureEmailSource || '').trim(),
-    };
-  }
-
-  getGoogleMapsConfig(): TenantMapsConfig {
-    const config = this.tenantConfig?.mapsConfig || {};
-    const envConfig = environment as {
-      googleMapsApiKey?: string;
-      googleMapsMapId?: string;
-    };
-    return {
-      googleMapsApiKey: String(
-        config.googleMapsApiKey || envConfig.googleMapsApiKey || '',
-      ).trim(),
-      googleMapsMapId: String(
-        config.googleMapsMapId || envConfig.googleMapsMapId || '',
-      ).trim(),
     };
   }
 
@@ -1808,6 +1775,7 @@ export class GlobalService {
   applyFieldDefaults(
     scope: 'quote' | 'customer',
     target: Record<string, any>,
+    editedFields: ReadonlySet<string> = new Set(),
   ): void {
     this.getFieldMappingFields(scope).forEach((field) => {
       if (
@@ -1818,6 +1786,9 @@ export class GlobalService {
       ) {
         return;
       }
+      // Defaults initialize untouched fields; an empty user input is intentional.
+      if (editedFields.has(field.dbColumn) || editedFields.has(field.key))
+        return;
       if (!this.matchesVisibleWhen(scope, field, target)) {
         return;
       }

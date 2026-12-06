@@ -389,3 +389,12 @@ div.customer-header-btn {
   .staff-grid { grid-template-columns: minmax(0, 1fr); }
   .staff-row { min-width: 0; }
 }
+
+.customer-filter-menu { position: relative; }
+.customer-filter-menu > summary { list-style: none; }
+.customer-filter-menu > summary::-webkit-details-marker { display: none; }
+.customer-filter-panel { position: absolute; top: calc(100% + 6px); left: 0; z-index: 20; width: min(340px, calc(100vw - 40px)); max-width: calc(100vw - 40px); max-height: 65vh; overflow-y: auto; padding: 16px; background: var(--mv-surface, #fff); border: 1px solid var(--mv-border, #dce3eb); border-radius: 12px; box-shadow: 0 8px 24px #102a4326; }
+.customer-filter-panel fieldset { margin-bottom: 12px; }
+.customer-filter-panel legend { font-size: 15px; font-weight: 600; }
+.customer-filter-option { display: flex; align-items: flex-start; gap: 10px; padding: 6px 0; cursor: pointer; }
+.customer-filter-option input { flex: 0 0 1em; width: 1em; height: 1em; }

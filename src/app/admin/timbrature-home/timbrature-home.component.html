@@ -58,6 +58,11 @@
     </button>
   </div>
 
+  <div class="d-flex align-items-center gap-3 mb-3 flex-wrap">
+    <button type="button" class="btn btn-outline-secondary" [attr.aria-pressed]="showArchived" (click)="toggleArchived()">{{ showArchived ? 'Mostra attivi' : 'Mostra archiviati' }}</button>
+    <span>{{ showArchived ? 'Dipendenti archiviati' : 'Dipendenti attivi' }}</span>
+  </div>
+
   <div class="search-strip mb-3" *ngIf="!loading && employees.length > 0">
     <input
       type="search"

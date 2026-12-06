@@ -52,7 +52,7 @@
           <span>Scadenza link</span>
           <strong>
             {{
-              acceptance.expiresAt
+              acceptance.withdrawal?.enabled ? acceptance.withdrawal?.expiresAtLabel : acceptance.expiresAt
                 ? (acceptance.expiresAt | date:'dd/MM/yyyy HH:mm')
                 : 'Nessuna scadenza'
             }}
@@ -77,34 +77,57 @@
         {{ errorMessage }}
       </div>
 
+      <section class="withdrawal-panel" *ngIf="isAccepted && acceptance.withdrawal as withdrawal">
+        <ng-container *ngIf="withdrawal.receivedAt; else withdrawalAvailable">
+          <h3>Dichiarazione di recesso ricevuta</h3>
+          <p>Registrata il {{withdrawal.receivedAtLabel}}.</p>
+          <p>{{withdrawal.declaration}}</p>
+          <p *ngIf="withdrawal.receiptSent">La ricevuta è stata inviata a {{withdrawal.receiptEmail}}. L’ufficio ti risponderà per gli eventuali adempimenti successivi.</p>
+          <p *ngIf="!withdrawal.receiptSent">La dichiarazione è registrata. L’invio della ricevuta a {{withdrawal.receiptEmail}} è in attesa di consegna.</p>
+        </ng-container>
+        <ng-template #withdrawalAvailable>
+          <ng-container *ngIf="withdrawal.canWithdraw">
+            <h3>Recesso dal contratto</h3>
+            <p>Puoi inviare una dichiarazione tramite questo link entro il {{withdrawal.expiresAtLabel}} (ora italiana). Restano disponibili le altre modalità indicate nel contratto.</p>
+            <button type="button" class="btn btn-secondary" *ngIf="!withdrawalOpen" (click)="openWithdrawal()">Voglio recedere dal contratto</button>
+            <div *ngIf="withdrawalOpen">
+              <label>Nome e cognome<input aria-label="Nome e cognome per il recesso" [(ngModel)]="withdrawalName" maxlength="200" [disabled]="withdrawing" /></label>
+              <p>Dichiaro di recedere dal contratto relativo al preventivo {{withdrawal.quoteNumber}}, firmato il {{withdrawal.signedAtLabel}}.</p>
+              <p>La ricevuta sarà inviata alla casella verificata: <strong>{{withdrawal.receiptEmail}}</strong>.</p>
+              <p>Il diritto e gli effetti del recesso seguono il contratto e la normativa applicabile. Questa funzione non attribuisce automaticamente il diritto di ripensamento previsto per i consumatori anche ai contratti tra aziende.</p>
+              <button type="button" class="btn btn-primary" (click)="confirmWithdrawal()" [disabled]="withdrawing">{{withdrawing?'Invio in corso…':'Conferma recesso'}}</button>
+              <button type="button" class="btn btn-secondary" (click)="withdrawalOpen=false" [disabled]="withdrawing">Torna al preventivo</button>
+            </div>
+          </ng-container>
+        </ng-template>
+      </section>
+
+      <p class="notice" *ngIf="isPending && acceptance.withdrawalEnabled">Se il contratto è soggetto al diritto di ripensamento del consumatore, dopo la firma puoi usare questo stesso link e il pulsante “Voglio recedere dal contratto”. La pagina indicherà il termine e invierà una ricevuta alla casella verificata. Restano valide le altre modalità descritte nel preventivo.</p>
+
       <form class="acceptance-form" *ngIf="isPending" (ngSubmit)="submitAcceptance()">
         <div class="notice">
           I dati del preventivo sono bloccati. Prima confermate le dichiarazioni qui sotto,
           poi verificherete l'accesso alla casella <strong>{{ acceptance.recipientEmail }}</strong>.
         </div>
 
-        <label class="check-row">
-          <input
-            type="checkbox"
-            name="acceptTerms"
-            [(ngModel)]="acceptTerms"
-            required
-          />
-          <span>{{ acceptance.acceptanceText }}</span>
-        </label>
-
-        <label class="check-row">
-          <input
-            type="checkbox"
-            name="privacyAcknowledged"
-            [(ngModel)]="privacyAcknowledged"
-            required
-          />
-          <span>
-            Ho preso visione dell'
-            <a href="https://mvtechcore.it/privacy/mvanager" target="_blank" rel="noopener noreferrer">informativa privacy</a>.
-          </span>
-        </label>
+        <div class="signer-fields">
+          <label>Nome e cognome di chi firma<input aria-label="Nome e cognome di chi firma" name="signerName" [disabled]="otpBusy || submitting" [(ngModel)]="signerName" (ngModelChange)="choicesChanged()" maxlength="200" autocomplete="name" required /></label>
+          <label>Qualifica o ruolo, se firmi per un’azienda<input aria-label="Qualifica del firmatario" name="signerRole" [disabled]="otpBusy || submitting" [(ngModel)]="signerRole" (ngModelChange)="choicesChanged()" maxlength="200" placeholder="Legale rappresentante, delegato…" /></label>
+        </div>
+        <div class="declaration" *ngFor="let declaration of declarations">
+          <label class="check-row" [class.specific-approval]="declaration.kind==='specific_approval'">
+            <input type="checkbox" [name]="'declaration_'+declaration.id" [(ngModel)]="answers[declaration.id]" (ngModelChange)="choicesChanged()" [required]="declaration.required" [disabled]="otpBusy || submitting" [attr.aria-label]="declaration.text" />
+            <span>{{declaration.text}} <small>{{declaration.required?'Obbligatoria':'Facoltativa'}}</small></span>
+          </label>
+          <p *ngIf="declaration.clauseReferences" class="clause-references">Clausole richiamate: {{declaration.clauseReferences}}</p>
+          <p *ngIf="declaration.linkUrl"><a [href]="declaration.linkUrl" target="_blank" rel="noopener noreferrer">{{declaration.linkLabel}}</a> <small>{{declaration.linkVersion}}</small></p>
+        </div>
+        <div class="notice" *ngIf="otpRequested||otpVerified">
+          <strong>Riepilogo delle dichiarazioni da sottoscrivere</strong>
+          <p *ngFor="let declaration of declarations">{{answers[declaration.id]?'Selezionata':'Non selezionata'}} — {{declaration.text}}</p>
+          <p *ngIf="specificApprovals.length">Con il codice sottoscrivi anche l’approvazione specifica delle clausole richiamate sopra, separata dall’accettazione generale.</p>
+          <small>Se cambi le scelte, dovrai confermarle con un nuovo codice.</small>
+        </div>
 
         <button
           *ngIf="!otpRequested && !otpVerified"
@@ -113,22 +136,22 @@
           (click)="startVerification()"
           [disabled]="otpBusy"
         >
-          Procedi alla verifica via email
+          Conferma le scelte via email
         </button>
 
         <div class="otp-panel" *ngIf="otpRequested && !otpVerified">
           <label>
-            Codice di verifica inviato via email
+            Codice per sottoscrivere le dichiarazioni
             <input type="text" name="otp" [(ngModel)]="otp" inputmode="numeric" maxlength="6" autocomplete="one-time-code" />
           </label>
           <button class="btn btn-secondary" type="button" (click)="verifyOtp()" [disabled]="otpBusy">
-            Verifica codice
+            Sottoscrivi le dichiarazioni con il codice
           </button>
           <button class="btn btn-secondary" type="button" (click)="requestOtp()" [disabled]="otpBusy">
             Invia un nuovo codice
           </button>
         </div>
-        <div class="notice success" *ngIf="otpVerified">Email verificata correttamente. Ora potete apporre la firma.</div>
+        <div class="notice success" *ngIf="otpVerified">Dichiarazioni sottoscritte con il codice. Ora potete firmare il preventivo.</div>
 
         <p class="helper">
           La conferma registra data e ora, email verificata, indirizzo IP, dispositivo
@@ -152,7 +175,7 @@
               <h3>Firma del cliente</h3>
               <p>
                 Disegnate la firma nel riquadro qui sotto con dito o mouse.
-                La firma verra' applicata nei punti previsti sul PDF.
+                La firma sarà applicata nei punti previsti, rispettando le scelte confermate.
               </p>
             </div>
 
@@ -189,12 +212,15 @@
             {{
               submitting
                 ? 'Conferma in corso...'
-                : 'Conferma e firma il preventivo'
+                : 'Accetta e firma con obbligo di pagamento'
             }}
           </button>
         </div>
       </form>
 
+      <section class="choice-receipt" *ngIf="isAccepted && acceptance?.signingEvidence as evidence">
+        <h3>Dichiarazioni registrate</h3><p>{{evidence.signerName}} · {{evidence.signerRole}}</p><p *ngFor="let item of evidence.declarations">{{item.accepted?'Selezionata':'Non selezionata'}} — {{item.text}}</p>
+      </section>
       <div class="status-box success" *ngIf="isAccepted">
         <h3>Conferma registrata</h3>
         <p *ngIf="acceptance.acceptedAt">

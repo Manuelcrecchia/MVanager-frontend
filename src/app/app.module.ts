@@ -137,7 +137,6 @@ import { InvoicesComponent } from './admin/invoices/invoices.component';
 import { AccountingComponent } from './admin/accounting/accounting.component';
 import { EmployeeContractsComponent } from './admin/employee-contracts/employee-contracts.component';
 import { CandidatesComponent } from './admin/candidates/candidates.component';
-import { AiAssistantWidgetComponent } from './ai-assistant/ai-assistant-widget.component';
 import { MissingContactDialogComponent } from './shared/missing-contact-dialog/missing-contact-dialog.component';
 import { CustomerWorkCompletionComponent } from './admin/customer-work-completion/customer-work-completion.component';
 import { CustomerAssetsGuidedUpdateComponent } from './admin/customer-assets-guided-update/customer-assets-guided-update.component';
@@ -213,7 +212,6 @@ registerLocaleData(localeIt);
     AccountingComponent,
     EmployeeContractsComponent,
     CandidatesComponent,
-    AiAssistantWidgetComponent,
     MissingContactDialogComponent,
     CustomerWorkCompletionComponent,
     CustomerAssetsGuidedUpdateComponent,

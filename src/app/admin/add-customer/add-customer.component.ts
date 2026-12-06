@@ -96,7 +96,7 @@ export class AddCustomerComponent {
         if (!String(target['tipoCliente'] || '').trim()) {
           target['tipoCliente'] = this.globalService.getDefaultQuoteType('');
         }
-        this.globalService.applyFieldDefaults('customer', target);
+        this.globalService.applyFieldDefaults('customer', target, this.editedFields);
         this.globalService.applyCalculatedFields('customer', target);
         this.refreshVisibleCustomerFields();
         // Queste sezioni non devono mai comparire per inferenza: usiamo i
@@ -236,7 +236,11 @@ export class AddCustomerComponent {
 
   onBillingAddressChoice(): void { this.refreshVisibleCustomerFields(); }
 
+  private readonly editedFields = new Set<string>();
+
   updateField(field: TenantFieldMappingFieldConfig, value: any): void {
+    this.editedFields.add(field.dbColumn);
+    if (field.key) this.editedFields.add(field.key);
     const target = this.customerModelService as unknown as Record<string, any>;
     target[field.dbColumn] = value;
     if (field.key && field.key !== field.dbColumn) {
@@ -306,7 +310,7 @@ export class AddCustomerComponent {
   private syncCustomerFieldRules(): void {
     const target = this.customerModelService as unknown as Record<string, any>;
     this.globalService.clearHiddenFieldValues('customer', target);
-    this.globalService.applyFieldDefaults('customer', target);
+    this.globalService.applyFieldDefaults('customer', target, this.editedFields);
     this.globalService.applyCalculatedFields('customer', target);
     this.refreshVisibleCustomerFields();
   }

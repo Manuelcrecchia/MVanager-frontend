@@ -123,7 +123,7 @@ export class AddServiceOrderComponent implements OnInit, OnDestroy {
   selectCustomer(customer: any): void {
     this.selectedCustomer = customer;
     this.suppressNextSearch = true;
-    this.customerQuery = `${customer.numeroCliente} - ${this.customerName(customer)}`;
+    this.customerQuery = `${this.global.customerNumber(customer)} - ${this.customerName(customer)}`;
     this.customers = [];
     for (const field of this.configuredFields) {
       const source = String(field.sourceField || '');
@@ -151,7 +151,7 @@ export class AddServiceOrderComponent implements OnInit, OnDestroy {
           this.loadingOrder = false;
           const customer = order?.customer || { numeroCliente: order?.numeroCliente };
           this.selectedCustomer = customer;
-          this.customerQuery = `${customer.numeroCliente || '-'} - ${this.customerName(customer)}`;
+          this.customerQuery = `${this.global.customerNumber(customer) || '-'} - ${this.customerName(customer)}`;
           this.descrizione = order?.descrizione || '';
           this.fieldValues = { ...(order?.fields || {}) };
         },

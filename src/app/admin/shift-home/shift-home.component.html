@@ -144,7 +144,7 @@
             }"
           >
             <span class="text-dark">
-              <strong>{{ turno.title }}</strong>
+              <strong>{{ turno.title }}</strong> <span class="badge bg-light text-dark" [style.border-left]="'6px solid '+turno.categoryColor">{{ turno.categoryLabel }}</span>
               <span *ngIf="turno.isCaposquadra" class="badge bg-primary ms-2">Caposquadra</span>
 
               <span *ngIf="turno.start">

@@ -934,7 +934,6 @@ export class HomeAdminComponent implements OnInit, OnDestroy {
     this.navigateInHome('emailSettings');
   }
 
-  navigateToPrivacyRetention() { this.navigateInHome('privacyRetention'); }
   navigateToCustomerDocumentSharingSettings() { this.navigateInHome('customerDocumentSharingSettings'); }
 
   navigateToEmailSendingSettings() {

@@ -205,8 +205,7 @@ body::before {
   color: rgba(255, 255, 255, 0.92);
 }
 
-.turni-hero,
-.route-planner-panel {
+.turni-hero {
   border: 1px solid rgba(255, 255, 255, 0.18);
   background: rgba(255, 255, 255, 0.94);
   color: var(--mv-ink);
@@ -221,8 +220,7 @@ body::before {
 }
 
 .turni-hero__top,
-.turni-actionbar,
-.route-planner-panel__header {
+.turni-actionbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -236,9 +234,7 @@ body::before {
   text-align: center;
 }
 
-.turni-hero__title span,
-.route-planner-panel__header span,
-.route-planner-controls span {
+.turni-hero__title span {
   color: var(--mv-muted);
   font-size: 12px;
   font-weight: 800;
@@ -309,217 +305,6 @@ body::before {
 .btn-map-glass {
   background: linear-gradient(135deg, var(--mv-ink), var(--mv-blue-600));
   color: var(--mv-surface);
-}
-
-.route-planner-panel {
-  padding: 16px;
-  margin-bottom: 18px;
-}
-
-.route-planner-panel__header strong {
-  display: block;
-  color: var(--mv-ink);
-  font-size: 18px;
-}
-
-.route-planner-controls {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-  margin: 14px 0;
-}
-
-.route-planner-controls label {
-  display: grid;
-  gap: 6px;
-}
-
-.route-planner-controls input {
-  width: 100%;
-  min-height: 40px;
-  border: 1px solid rgba(15, 23, 42, 0.14);
-  border-radius: var(--mv-radius-control);
-  padding: 8px 10px;
-  color: var(--mv-ink);
-  background: var(--mv-surface);
-  font-weight: 700;
-}
-
-.route-planner-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1.35fr) minmax(300px, 0.65fr);
-  gap: 14px;
-}
-
-.route-map-shell {
-  position: relative;
-  min-height: 460px;
-  border-radius: var(--mv-radius-control);
-  overflow: hidden;
-  border: 1px solid rgba(15, 23, 42, 0.12);
-  background: var(--mv-border);
-}
-
-.google-route-map {
-  width: 100%;
-  height: 100%;
-  min-height: 460px;
-}
-
-.route-schematic-map {
-  position: relative;
-  width: 100%;
-  min-height: 460px;
-  height: 100%;
-  background:
-    linear-gradient(135deg, rgba(255, 255, 255, 0.88), rgba(241, 245, 249, 0.92)),
-    linear-gradient(90deg, rgba(37, 99, 235, 0.08), rgba(22, 163, 74, 0.08));
-  overflow: hidden;
-}
-
-.route-schematic-map::before {
-  content: "";
-  position: absolute;
-  inset: 18px;
-  border: 1px dashed rgba(15, 23, 42, 0.16);
-  border-radius: var(--mv-radius-control);
-  pointer-events: none;
-}
-
-.route-schematic-map svg {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-}
-
-.route-schematic-pin {
-  position: absolute;
-  transform: translate(-50%, -50%);
-  width: 34px;
-  height: 34px;
-  display: grid;
-  place-items: center;
-  border-radius: 50% 50% 50% 8px;
-  rotate: -45deg;
-  background: var(--team-color);
-  color: var(--mv-surface);
-  box-shadow: 0 8px 18px rgba(15, 23, 42, 0.24);
-  border: 2px solid rgba(255, 255, 255, 0.92);
-}
-
-.route-schematic-pin span {
-  rotate: 45deg;
-  font-size: 12px;
-  font-weight: 900;
-}
-
-.route-schematic-empty {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  color: #475569;
-  font-weight: 800;
-}
-
-.route-map-overlay {
-  position: absolute;
-  inset: 14px;
-  display: grid;
-  place-items: center;
-  padding: 18px;
-  border-radius: var(--mv-radius-control);
-  background: rgba(255, 255, 255, 0.92);
-  color: var(--mv-ink);
-  text-align: center;
-  font-weight: 800;
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.14);
-}
-
-.route-map-overlay--error {
-  color: #991b1b;
-}
-
-.route-teams {
-  display: grid;
-  gap: 10px;
-  align-content: start;
-  max-height: 460px;
-  overflow: auto;
-  padding-right: 4px;
-}
-
-.route-planner-note {
-  margin: 0;
-  color: #475569;
-  font-size: 13px;
-}
-
-.route-team-card {
-  border-left: 5px solid var(--team-color);
-  background: var(--mv-surface-soft);
-  border-radius: var(--mv-radius-control);
-  padding: 12px;
-  color: var(--mv-ink);
-  box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.08);
-}
-
-.route-team-card__head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  margin-bottom: 8px;
-}
-
-.route-team-card__head strong {
-  color: var(--mv-ink);
-}
-
-.route-team-card__head span {
-  color: #475569;
-  font-size: 12px;
-  font-weight: 800;
-}
-
-.route-team-card ol {
-  margin: 0;
-  padding-left: 20px;
-}
-
-.route-team-card li {
-  margin: 0 0 10px;
-}
-
-.route-team-card li strong,
-.route-team-card li span,
-.route-team-card li small {
-  display: block;
-}
-
-.route-team-card li strong {
-  color: var(--team-color);
-  font-size: 12px;
-}
-
-.route-team-card li span {
-  color: var(--mv-ink);
-  font-weight: 800;
-}
-
-.route-team-card li small,
-.route-team-empty {
-  color: var(--mv-muted);
-  font-size: 12px;
-}
-
-.route-google-link {
-  display: inline-flex;
-  margin-top: 8px;
-  color: var(--mv-blue-700);
-  font-weight: 800;
-  text-decoration: none;
 }
 
 /* ---------------- BUTTON BASE ---------------- */
@@ -919,14 +704,12 @@ body::before {
     padding: 16px !important;
   }
 
-  .turni-hero,
-  .route-planner-panel {
+  .turni-hero {
     border-radius: var(--mv-radius-control);
   }
 
   .turni-hero__top,
-  .turni-actionbar,
-  .route-planner-panel__header {
+  .turni-actionbar {
     flex-direction: column;
     align-items: stretch;
   }
@@ -935,18 +718,7 @@ body::before {
     text-align: left;
   }
 
-  .turni-hero__stats,
-  .route-planner-controls,
-  .route-planner-layout {
+  .turni-hero__stats {
     grid-template-columns: 1fr;
-  }
-
-  .route-map-shell,
-  .google-route-map {
-    min-height: 360px;
-  }
-
-  .route-teams {
-    max-height: none;
   }
 }

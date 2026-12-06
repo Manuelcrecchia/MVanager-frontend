@@ -1,4 +1,5 @@
-import { Component, OnInit } from '@angular/core';
+import { Subscription } from 'rxjs';
+import { Component, OnInit, OnDestroy } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { GlobalService } from '../../service/global.service';
@@ -8,7 +9,15 @@ import { GlobalService } from '../../service/global.service';
   templateUrl: './timbrature-home.component.html',
   styleUrls: ['./timbrature-home.component.css'],
 })
-export class TimbratureHomeComponent implements OnInit {
+export class TimbratureHomeComponent implements OnInit, OnDestroy {
+  showArchived = false;
+  private employeeRequest?: Subscription;
+  private employeeRequestId = 0;
+  private reviewsRequest?: Subscription;
+  private destroyed = false;
+
+  toggleArchived(): void { this.showArchived = !this.showArchived; this.employeeSearch = ''; this.employees = []; this.reviews = []; this.activeReview = null; this.loadEmployees(); this.loadReviews(); }
+  ngOnDestroy(): void { this.destroyed = true; this.employeeRequestId++; this.employeeRequest?.unsubscribe(); this.reviewsRequest?.unsubscribe(); }
 
   readonly realtimeResources = ["stamping","employees","attendance"];
   refreshRealtimeData(): void | boolean | Promise<void | boolean> {
@@ -34,7 +43,9 @@ export class TimbratureHomeComponent implements OnInit {
   reviewSite = '';
   reviewSaving = false;
   loadReviews(): void {
-    this.http.get<any[]>(`${this.global.url}admin/stamping/reviews`).subscribe({next: rows => { this.reviews = rows; this.reviewError = ''; }, error: () => this.reviewError = 'Impossibile caricare le timbrature da verificare. Riprova.'});
+    if (this.destroyed) return;
+    this.reviewsRequest?.unsubscribe();
+    this.reviewsRequest = this.http.get<any[]>(`${this.global.url}admin/stamping/reviews?archived=${this.showArchived}`).subscribe({next: rows => { this.reviews = rows; this.reviewError = ''; }, error: () => this.reviewError = 'Impossibile caricare le timbrature da verificare. Riprova.'});
   }
   prepareReview(row: any): void {
     this.reviewKind = ''; this.reviewSite = row.customerId || '';
@@ -95,18 +106,23 @@ export class TimbratureHomeComponent implements OnInit {
 
   // 🔹 Carica dipendenti e controlla errori
 loadEmployees(silent = false): void {
+    if (this.destroyed) return;
+    this.employeeRequest?.unsubscribe();
+    const requestId = ++this.employeeRequestId, token = this.global.token;
     if (!silent) this.loading = true;
-    this.http
+    this.employeeRequest = this.http
       .get<any>(
-        `${this.global.url}admin/stamping/employees?date=${this.selectedDate}`
+        `${this.global.url}admin/stamping/employees?date=${encodeURIComponent(this.selectedDate)}&archived=${this.showArchived}`
       )
       .subscribe({
         next: (res) => {
+          if (this.destroyed || requestId !== this.employeeRequestId || token !== this.global.token) return;
           this.employees = res.employees || [];
           if (!silent) this.applyStampingConfig(res.stampingConfig || this.stampingConfig);
           this.loading = false;
         },
         error: (err) => {
+          if (this.destroyed || requestId !== this.employeeRequestId || token !== this.global.token) return;
           console.error('Errore caricamento dipendenti:', err);
           this.loading = false;
           alert('Errore durante il caricamento delle timbrature');

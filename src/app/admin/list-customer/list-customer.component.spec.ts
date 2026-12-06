@@ -20,8 +20,25 @@ describe('ListCustomerComponent', () => {
     component.showArchived = false;
     component.loadWorkplaceIssues();
     expect(component.workplaceIssueCount).toBe(0);
-    expect(component.onlyWorkplaceIssues).toBeFalse();
+    expect(component.onlyWorkplaceIssues).toBeTrue();
+    expect(component.customersFrEnd.length).toBe(0);
+    component.clearCustomerFilters();
     expect(component.customersFrEnd.length).toBe(2);
+    component.ngOnDestroy();
+  });
+
+  it('combina più tipi di cliente con un unico gruppo di problemi di localizzazione', () => {
+    const component = new ListCustomerComponent(null as any, { ...numberingServiceStub(), getRecordDisplayName: (_scope: string, c: any) => c.numeroCliente } as any, null as any, null as any, null as any, null as any, null as any, null as any, null as any);
+    component.customers = [{ numeroCliente: '1', tipoCliente: 'ordinario' }, { numeroCliente: '2', tipoCliente: 'straordinario' }, { numeroCliente: '3', tipoCliente: 'altro' }];
+    component.workplaceIssues = { '1': [{ code: 'WORK_ADDRESS_UNVERIFIED', label: 'Da verificare', tone: 'warning' }], '2': [{ code: 'GEOCODER_UNAVAILABLE', label: 'Servizio non disponibile', tone: 'danger' }] };
+    component.toggleCustomerType('ordinario', true);
+    expect(component.customersFrEnd.map(c => c.numeroCliente)).toEqual(['1']);
+    component.toggleCustomerType('straordinario', true);
+    component.onlyWorkplaceIssues = true; component.changeCustomerFilters();
+    expect(component.customersFrEnd.map(c => c.numeroCliente)).toEqual(['1','2']);
+    component.toggleCustomerType('ordinario', false);
+    expect(component.customersFrEnd.map(c => c.numeroCliente)).toEqual(['2']);
+    expect(component.customerTypeOptions.map(type => type.key)).toEqual(['ordinario','straordinario','altro']);
   });
 
   it('ordina alfabeticamente per impostazione predefinita e usa il numero cliente come spareggio', () => {

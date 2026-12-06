@@ -187,6 +187,19 @@ describe('DocumentExplorerComponent', () => {
     expect(component.query).toBe(''); expect(component.selectedId).toBe('');
   });
 
+  it('mantiene il pulsante del percorso durante focus, ricerca e aggiornamenti della vista', () => {
+    fixture.componentRef.setInput('path', 'ISO 9001/SAMI'); fixture.detectChanges();
+    const iso = element.querySelectorAll<HTMLButtonElement>('.breadcrumbs button')[1];
+    iso.focus(); iso.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    component.query = 'documento'; fixture.detectChanges();
+    fixture.componentRef.setInput('entries', [...component.entries]); fixture.detectChanges();
+    expect(element.querySelectorAll('.breadcrumbs button')[1]).toBe(iso);
+    expect(document.activeElement).toBe(iso);
+    const navigate = spyOn(component.navigate, 'emit');
+    iso.dispatchEvent(new MouseEvent('mouseup', { bubbles: true })); iso.click();
+    expect(navigate).toHaveBeenCalledOnceWith('ISO 9001');
+  });
+
   it('filtra nella cartella corrente e mantiene le cartelle prima dei file', () => {
     expect(component.visibleEntries[0]).toBe(folder);
     component.query = 'PREVENTIVO'; fixture.detectChanges();

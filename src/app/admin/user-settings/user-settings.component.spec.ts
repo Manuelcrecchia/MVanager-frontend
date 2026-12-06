@@ -3,7 +3,7 @@ import { UserSettingsComponent } from './user-settings.component';
 
 describe('UserSettingsComponent permission dependencies', () => {
   function component(currentUserPermissions?: string[]) {
-    const quoteKeys = ['QUOTES_VIEW', 'QUOTES_NOTES_VIEW', 'QUOTES_NOTES_MANAGE', 'QUOTES_MANAGE', 'QUOTES_SEND'];
+    const quoteKeys = ['QUOTES_VIEW', 'QUOTES_NOTES_VIEW', 'QUOTES_NOTES_MANAGE', 'QUOTES_MANAGE', 'QUOTES_SEND', 'QUOTES_REQUEST_SIGNATURE'];
     const warehouseKeys = [
       'INTERNAL_WAREHOUSE_VIEW', 'INTERNAL_WAREHOUSE_PRODUCTS_MANAGE', 'INTERNAL_WAREHOUSE_ADJUST',
       'INTERNAL_WAREHOUSE_IMPORT', 'INTERNAL_WAREHOUSE_EXPORT',
@@ -21,6 +21,7 @@ describe('UserSettingsComponent permission dependencies', () => {
       permissionDependencies: {
         QUOTES_MANAGE: { permissions: ['QUOTES_VIEW'] },
         QUOTES_SEND: { permissions: ['QUOTES_MANAGE'] },
+        QUOTES_REQUEST_SIGNATURE: { permissions: ['QUOTES_MANAGE'] },
         QUOTES_NOTES_VIEW: { permissions: ['QUOTES_VIEW'] },
         QUOTES_NOTES_MANAGE: { permissions: ['QUOTES_NOTES_VIEW'] },
         INTERNAL_WAREHOUSE_PRODUCTS_MANAGE: { permissions: ['INTERNAL_WAREHOUSE_VIEW'] },
@@ -52,6 +53,15 @@ describe('UserSettingsComponent permission dependencies', () => {
     settings.togglePermission(target, 'QUOTES_NOTES_MANAGE');
     expect(target.permissions).toEqual(['QUOTES_NOTES_MANAGE', 'QUOTES_NOTES_VIEW', 'QUOTES_VIEW']);
     expect(target.permissions).not.toContain('QUOTES_MANAGE');
+  });
+
+  it('requesting signatures selects management and view, and is removed with management', () => {
+    const settings = component();
+    const target = { permissions: [] as string[] };
+    settings.togglePermission(target, 'QUOTES_REQUEST_SIGNATURE');
+    expect(target.permissions).toEqual(['QUOTES_REQUEST_SIGNATURE', 'QUOTES_MANAGE', 'QUOTES_VIEW']);
+    settings.togglePermission(target, 'QUOTES_MANAGE');
+    expect(target.permissions).toEqual(['QUOTES_VIEW']);
   });
 
   it('lets a permissions manager add and remove quality grants on their own profile', () => {

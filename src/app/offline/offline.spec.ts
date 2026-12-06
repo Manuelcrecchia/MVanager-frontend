@@ -593,6 +593,13 @@ describe('Durable offline saves', () => {
     expect(service.operations.value).toEqual([]);
     const count = requests.length; await service.sync(); expect(requests.length).toBe(count);
   });
+  it('leaves no queue error or rejection notice when an upload conflict is handled by its dialog', async () => {
+    const req = request('documents/upload', { documentName: 'Verbale.pdf' });
+    const error = new HttpErrorResponse({ status: 409, error: { code: 'DOCUMENT_NAME_CONFLICT', error: 'Esiste già un elemento con questo nome.' } });
+    await expectAsync(firstValueFrom(service.intercept(req, () => throwError(() => error)))).toBeRejectedWith(error);
+    expect(service.operations.value).toEqual([]);
+    expect(service.notice.value).not.toContain('Esiste già');
+  });
   it('preserves shift validation errors for Save anyway without leaving a phantom queue entry', async () => {
     const issues = [{ message: 'Turni sovrapposti' }];
     const req = request('shifts/saveMultiple', { shifts: [], forceSave: false });

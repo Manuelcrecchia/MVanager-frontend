@@ -1,3 +1,4 @@
+import { DocumentConflictDialogComponent, DocumentConflictChoice } from '../../shared/document-conflict-dialog.component';
 import { PendingInvoicesDialogComponent, PendingInvoicesDialogData, PendingInvoicesChoice } from './pending-invoices-dialog/pending-invoices-dialog.component';
 import { Injectable } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
@@ -25,6 +26,11 @@ export interface AppDialogData {
   providedIn: 'root'
 })
 export class PopupServiceService {
+
+  async documentConflict(data: { name: string; folder: string; canReplace: boolean }): Promise<DocumentConflictChoice> {
+    const ref = this.dialog.open(DocumentConflictDialogComponent, { data, width: 'min(540px, calc(100vw - 32px))', maxWidth: 'calc(100vw - 32px)', disableClose: true, autoFocus: false });
+    return await firstValueFrom(ref.afterClosed()) || { action: 'skip', applyToAll: false };
+  }
 
   text = '';
   title = 'Attenzione';

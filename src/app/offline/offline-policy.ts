@@ -2,10 +2,11 @@ import type { StoredBody } from './offline-codec';
 
 // Explicit reads: several legacy APIs use POST for queries.
 export function isOfflineRead(method: string, path: string): boolean {
+  if (/^\/customers\/[^/]+\/work-alerts(?:\/|$)/.test(path) && method === 'GET') return false; // Reading status must come from the server.
   if (path.includes('/customer-email-approvals')) return false;
   if (/\/(login|accept|public|email|auth|offline|users|settings|devices)(\/|$)/i.test(path)) return false;
   if (method === 'POST' && path === '/invoices/events') return true;
-  return method === 'GET' || (method === 'POST' && /\/(get[^/]*|list|folders|byDate|search|download[^/]*|preview|export[^/]*|pdf|document|generatePdf|route-matrix|status-report|duplicate-check|candidate-duplicate-check|validate)$/i.test(path));
+  return method === 'GET' || (method === 'POST' && /\/(get[^/]*|list|folders|byDate|search|download[^/]*|preview|export[^/]*|pdf|document|generatePdf|status-report|duplicate-check|candidate-duplicate-check|validate)$/i.test(path));
 }
 export function isProtectedWrite(method: string, path: string): boolean {
   if (path.includes('/customer-email-approvals')) return false;
@@ -14,7 +15,7 @@ export function isProtectedWrite(method: string, path: string): boolean {
   // separate protocols. Never store credentials or replay external side effects.
   if (/\/(login|auth|accept|public|customer-warehouse|email|push|notifications|ai)(\/|$)/i.test(path) ||
       /(password|sendCode|verifyCode|requestOtp|verifyOtp|sendPdf|sendAcceptance|sendEmail|sendWhatsApp|dispatch|provider|payment|request-link|signature-request|send-email|sendDocumentMail|sendInspectionConfirmation|sendQuote|transcribe|debug-logs|devices\/register|publish|exportAndDeleteUser|generate-xml|import-passive|issue)/i.test(path)) return false;
-  if ((method === 'POST' && /\/(get[^/]*|list|folders|byDate|search|download[^/]*|preview|export[^/]*|pdf|document|generatePdf|route-matrix|status-report|duplicate-check|candidate-duplicate-check|validate)$/i.test(path)) || isOfflineRead(method, path) || /\/(download[^/]*|preview|export[^/]*|markViewed)$/i.test(path)) return false;
+  if ((method === 'POST' && /\/(get[^/]*|list|folders|byDate|search|download[^/]*|preview|export[^/]*|pdf|document|generatePdf|status-report|duplicate-check|candidate-duplicate-check|validate)$/i.test(path)) || isOfflineRead(method, path) || /\/(download[^/]*|preview|export[^/]*|markViewed)$/i.test(path)) return false;
   if (['PUT', 'PATCH', 'DELETE'].includes(method)) return true;
   // All remaining authenticated mutations are durable. Unknown/domain-specific
   // operations require explicit replay; they are never guessed to be safe.

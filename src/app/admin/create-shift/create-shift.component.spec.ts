@@ -16,6 +16,8 @@ describe('CreateShiftComponent', async () => {
       {} as any,
       {
         ...numberingServiceStub(), hasTenantFeature: () => true,
+        getTenantAppointmentsConfig:()=>({categoriesWithCustomerLink:['ordinary','glass']}),
+        getAppointmentCategoryDetails:()=>[{key:'ordinary',label:'Ordinari',forShifts:true,customerType:'O'},{key:'glass',label:'Vetri',forShifts:true,customerType:'O'}],
         hasPermission: () => true,
         getRecordValueByRole: () => null,
       } as any,
@@ -634,6 +636,7 @@ describe('CreateShiftComponent', async () => {
       isExtra: true,
       title: '121 - DORMITORIO',
       selectedCustomerNumero: '121',
+      selectedCategoryKey: 'glass',
       startDate: new Date(2026, 7, 6, 8, 0),
       duration: 60,
     }];
@@ -643,5 +646,6 @@ describe('CreateShiftComponent', async () => {
     const requestBody = post.calls.mostRecent().args[1];
     expect(requestBody.shifts[0].appointmentId).toBeNull();
     expect(requestBody.shifts[0].customerNumero).toBe('121');
+    expect(requestBody.shifts[0].categoryKey).toBe('glass');
   });
 });

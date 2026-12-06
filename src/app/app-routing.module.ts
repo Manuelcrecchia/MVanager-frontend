@@ -1,3 +1,4 @@
+import {CustomerWorkAlertsComponent} from './admin/customer-work-alerts.component';
 import {CustomerWorkRegistersComponent} from './admin/customer-work-registers.component';
 import { CustomerQualityComponent } from './admin/customer-quality/customer-quality.component';
 import { CalendarSettingsComponent } from './admin/calendar-settings/calendar-settings.component';
@@ -139,8 +140,7 @@ const routes: Routes = [
         data: { permission: 'EMAIL_SETTINGS' },
       },
       {
-        path:'privacyRetention', loadComponent:()=>import('./admin/privacy-retention/privacy-retention.component').then(m=>m.PrivacyRetentionComponent),
-        canActivate:[AuthGuard,AuthLevelGuard], data:{permission:'PRIVACY_RETENTION_VIEW',feature:'privacyRetention'},
+        path:'privacyRetention', redirectTo:'/homeAdmin', pathMatch:'full',
       },
       {
         path: 'customerDocumentSharingSettings',
@@ -251,6 +251,7 @@ const routes: Routes = [
         canActivate: [AuthGuard, AuthLevelGuard],
         data: { permission: 'CUSTOMERS_VIEW', allowConsultation: true },
       },
+      {path:'listCustomer/:numeroCliente/work-alerts',component:CustomerWorkAlertsComponent,canActivate:[AuthGuard,AuthLevelGuard],data:{permission:'WORK_ALERTS_VIEW',feature:'workAlerts'}},
       {
         path: 'listCustomer/:numeroCliente/work-registers',
         component: CustomerWorkRegistersComponent,
@@ -695,7 +696,7 @@ const routes: Routes = [
     data: { permission: 'CUSTOMER_WAREHOUSE_VIEW' },
   },
 
-  {path:'privacyRetention',loadComponent:()=>import('./admin/privacy-retention/privacy-retention.component').then(m=>m.PrivacyRetentionComponent),canActivate:[AdminShellRedirectGuard,AuthGuard,AuthLevelGuard],data:{permission:'PRIVACY_RETENTION_VIEW',feature:'privacyRetention'}},
+  {path:'privacyRetention',redirectTo:'/homeAdmin',pathMatch:'full'},
 
   {
     path: 'customerDocumentSharingSettings',
@@ -708,7 +709,14 @@ const routes: Routes = [
   { path: 'customerTickets', loadComponent: () => import('./admin/customer-portal/customer-tickets-admin.component').then(m => m.CustomerTicketsAdminComponent), canActivate: [AdminShellRedirectGuard, AuthGuard, AuthLevelGuard], data: { permission: 'CUSTOMER_TICKETS_VIEW', feature: 'customerTickets' } },
   { path: 'customerPortalEmails', loadComponent: () => import('./admin/customer-portal/customer-portal-emails.component').then(m => m.CustomerPortalEmailsComponent), canActivate: [AdminShellRedirectGuard, AuthGuard, AuthLevelGuard], data: { permission: 'CUSTOMER_PORTAL_EMAIL_MANAGE', feature: 'customerPortalEmails' } },
 
+  {path:'listCustomer/:numeroCliente/work-alerts',component:CustomerWorkAlertsComponent,canActivate:[AdminShellRedirectGuard,AuthGuard,AuthLevelGuard],data:{permission:'WORK_ALERTS_VIEW',feature:'workAlerts'}},
   // clienti
+  {
+    path: 'listCustomer/:numeroCliente/work-registers',
+    component: CustomerWorkRegistersComponent,
+    canActivate: [AdminShellRedirectGuard, AuthGuard, AuthLevelGuard],
+    data: { permission: 'WORK_REGISTER_VIEW', feature: 'workRegister' },
+  },
   {
     path: 'listCustomer',
     component: ListCustomerComponent,

@@ -1,3 +1,4 @@
+import { DocumentUploadSelection, documentSelection, droppedDocuments } from '../document-upload-selection';
 import { CommonModule } from '@angular/common';
 import { ChangeDetectorRef, Component, ElementRef, EventEmitter, Input, OnChanges, Output, SimpleChanges, ViewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -60,7 +61,7 @@ export class DocumentExplorerComponent implements OnChanges {
   @Input() managedFolder = false;
   @Input() uploading = false;
   @Input() busy = false;
-  get operationBusy(): boolean { return this.uploading || this.busy; }
+  get operationBusy(): boolean { return this.uploading || this.busy || this.readingDrop; }
   @Input() loading = false;
   @Input() allowPrint = true;
   @Input() allowRename = false;
@@ -69,7 +70,9 @@ export class DocumentExplorerComponent implements OnChanges {
   @Output() navigate = new EventEmitter<string>();
   @Output() action = new EventEmitter<DocumentExplorerAction>();
   @Output() createFolder = new EventEmitter<string>();
-  @Output() upload = new EventEmitter<File[]>();
+  @Output() upload = new EventEmitter<File[] | DocumentUploadSelection>();
+  readingDrop = false;
+  uploadError = '';
   @ViewChild('contextTrigger') contextTrigger!: MatMenuTrigger;
   @ViewChild('folderNameInput') folderNameInput?: ElementRef<HTMLInputElement>;
 
@@ -128,6 +131,7 @@ export class DocumentExplorerComponent implements OnChanges {
     return value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().trim();
   }
   trackEntry(_index: number, entry: DocumentExplorerEntry): string { return entry.id; }
+  trackBreadcrumb(_index: number, crumb: { path: string }): string { return crumb.path; }
   goTo(path: string): void { if (!this.operationBusy) this.navigate.emit(path); }
   goUp(): void { this.goTo(this.path.split('/').slice(0, -1).join('/')); }
   select(entry: DocumentExplorerEntry): void { this.selectedId = entry.id; }
@@ -194,7 +198,10 @@ export class DocumentExplorerComponent implements OnChanges {
   cancelFolder(): void { this.creatingFolder = false; this.folderName = ''; }
   chooseFiles(event: Event): void {
     const input = event.target as HTMLInputElement;
-    this.emitFiles(Array.from(input.files || []));
+    if (!this.writable || this.operationBusy) { input.value = ''; return; }
+    this.uploadError = '';
+    const files = Array.from(input.files || []);
+    try { if (files.some(file => file.webkitRelativePath)) this.upload.emit(documentSelection(files)); else this.emitFiles(files); } catch (error: any) { this.uploadError = error.message; }
     input.value = '';
   }
   private emitFiles(files: File[]): void {
@@ -215,12 +222,20 @@ export class DocumentExplorerComponent implements OnChanges {
     this.dragDepth = Math.max(0, this.dragDepth - 1);
     if (!this.dragDepth) this.dragging = false;
   }
-  drop(event: DragEvent): void {
+  async drop(event: DragEvent): Promise<void> {
     event.preventDefault();
     event.stopPropagation();
     this.dragDepth = 0;
     this.dragging = false;
-    this.emitFiles(Array.from(event.dataTransfer?.files || []));
+    if (!this.writable || this.operationBusy || !event.dataTransfer) return;
+    if (!event.dataTransfer.items?.length) { this.emitFiles(Array.from(event.dataTransfer.files || [])); return; }
+    this.readingDrop = true; this.uploadError = '';
+    try {
+      const selection = await droppedDocuments(event.dataTransfer);
+      this.readingDrop = false;
+      this.upload.emit(selection);
+    } catch (error: any) { this.uploadError = error.message || 'Impossibile leggere la selezione.'; }
+    finally { this.readingDrop = false; }
   }
   icon(entry: DocumentExplorerEntry): string {
     if (entry.kind === 'folder') return 'folder';

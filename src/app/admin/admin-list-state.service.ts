@@ -8,6 +8,8 @@ interface ListFilters {
   employees: { employeeSearch: string; showArchived: boolean; openEmployees: Set<number> };
   customers: {
     customerSearch: string;
+    selectedCustomerTypes?: string[];
+    onlyWorkplaceIssues?: boolean;
     showArchived: boolean;
     customerSort: 'alphabetical' | 'numberAsc' | 'numberDesc';
     openCustomers: Set<string>;

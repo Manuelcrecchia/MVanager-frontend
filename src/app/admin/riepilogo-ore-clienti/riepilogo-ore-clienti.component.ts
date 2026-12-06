@@ -65,7 +65,7 @@ export class RiepilogoOreClientiComponent implements OnInit {
     const query = this.search.trim().toLowerCase();
     if (!query) return this.clienti;
     return this.clienti.filter((customer) =>
-      [customer.numeroCliente, customer.customerName]
+      [customer.numeroCliente, this.globalService.customerNumber(customer), customer.customerName]
         .some((value) => String(value || '').toLowerCase().includes(query)),
     );
   }
@@ -251,9 +251,9 @@ async caricaDati(silent = false): Promise<void | boolean> {
 
   exportCsv() {
     const selected = this.clienti.filter((customer) => this.clientiSelezionati.has(String(customer.numeroCliente)));
-    const header = ['ID cliente', 'Cliente', ...this.giorni.map((_, index) => `Giorno ${index + 1}`), 'Totale'];
+    const header = ['Numero cliente', 'Cliente', ...this.giorni.map((_, index) => `Giorno ${index + 1}`), 'Totale'];
     const rows = selected.map((customer) => [
-      customer.numeroCliente,
+      this.globalService.customerNumber(customer),
       customer.customerName,
       ...customer.orePerGiorno.map((value: any) => this.formatOreStr(value)),
       this.formatOreStr(customer.totale),

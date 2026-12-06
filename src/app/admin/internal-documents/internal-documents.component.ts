@@ -1,3 +1,5 @@
+import { DocumentUploadSelection, documentSelection } from '../../shared/document-upload-selection';
+import { uploadDocumentBatch, documentUploadSummary } from '../../shared/document-upload-batch';
 import { DocumentExplorerEntry, DocumentExplorerAction, DocumentFolder, documentFolderEntry } from '../../shared/document-explorer/document-explorer.component';
 import { oversizedDocumentMessage, documentUploadError } from '../../shared/document-upload-limits';
 import { downloadFile } from '../../shared/file-download';
@@ -85,7 +87,7 @@ export class InternalDocumentsComponent implements OnInit, OnDestroy {
     this.createFolder();
   }
 
-  uploadExplorerFiles(files: File[]): void {
+  uploadExplorerFiles(files: File[] | DocumentUploadSelection): void {
     void this.uploadFiles(files);
   }
 
@@ -322,54 +324,20 @@ export class InternalDocumentsComponent implements OnInit, OnDestroy {
     this.uploadFiles(files);
   }
 
-  private async uploadFiles(files: File[], resetInput?: () => void): Promise<void> {
+  private async uploadFiles(value: File[] | DocumentUploadSelection, resetInput?: () => void): Promise<void> {
     if (this.documentBusy || this.destroyed) return;
-    if (!files.length) {
-      resetInput?.();
-      return;
-    }
-
-    const sizeError = oversizedDocumentMessage(files);
+    let selection: DocumentUploadSelection;
+    try { selection = documentSelection(value); } catch (error: any) { resetInput?.(); alert(error.message); return; }
+    if (!selection.files.length && !selection.directories.length) { resetInput?.(); return; }
+    const sizeError = oversizedDocumentMessage(selection.files.map(item => item.file));
     if (sizeError) { resetInput?.(); alert(sizeError); return; }
-
     this.isUploading = true;
-    const folder = this.selectedFolder;
-    const failed: string[] = [];
-
-    // The durable save queue preserves order within the documents domain.
-    // Wait for each confirmation before submitting the next file.
-    for (const file of files) {
-      const formData = new FormData();
-      formData.append('document', file);
-      formData.append('folder', folder);
-
-      try {
-        await firstValueFrom(this.http.post(
-          this.globalService.url + 'admin/internal-documents/upload',
-          formData,
-        ));
-      } catch (err: any) {
-        console.error('Errore upload documento:', err);
-        const message = documentUploadError(err, 'Caricamento non riuscito');
-        failed.push(`${file.name}: ${message}`);
-      }
-    }
-
-    this.isUploading = false;
-    resetInput?.();
-    this.loadFiles();
-
-    if (failed.length) {
-      const uploadedCount = files.length - failed.length;
-      alert(
-        uploadedCount > 0
-          ? `${uploadedCount} documento/i caricati, ${failed.length} non caricati.\n${failed.join('\n')}`
-          : `Errore upload:\n${failed.join('\n')}`,
-      );
-      return;
-    }
-
-    alert(files.length === 1 ? 'Documento caricato!' : `${files.length} documenti caricati!`);
+    const fields: Record<string, string> = { folder: this.selectedFolder };
+    try {
+      const result = await uploadDocumentBatch(this.http, this.appDialog, this.globalService.url + 'admin/internal-documents/upload', fields, selection);
+      this.loadFiles(); if (selection.directories.length) this.loadFolders();
+      alert(documentUploadSummary(result));
+    } finally { this.isUploading = false; resetInput?.(); }
   }
 
   selectFile(fileOrName: any): void {

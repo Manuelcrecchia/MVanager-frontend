@@ -17,7 +17,28 @@
       </div>
 
       <div class="customer-search-bar mv-entity-toolbar__controls">
-        <button type="button" *ngIf="!consultation && !showArchived && workplaceIssueCount" class="btn btn-warning btn-sm" (click)="onlyWorkplaceIssues = !onlyWorkplaceIssues; applyCustomerSearch()" [attr.aria-pressed]="onlyWorkplaceIssues">{{ onlyWorkplaceIssues ? 'Mostra tutti' : 'Indirizzi da verificare' }} <span class="badge bg-danger">{{ workplaceIssueCount }}</span></button>
+        <details appReliableDetails class="customer-filter-menu">
+          <summary class="btn btn-light">Filtra per <span *ngIf="selectedFilterCount" class="badge bg-primary">{{ selectedFilterCount }}</span></summary>
+          <div class="customer-filter-panel">
+            <fieldset>
+              <legend>Tipo di cliente</legend>
+              <p class="small text-muted">Nessuna selezione mostra tutti i tipi.</p>
+              <label *ngFor="let type of customerTypeOptions; trackBy: trackCustomerType" class="customer-filter-option">
+                <input type="checkbox" class="form-check-input" [checked]="selectedCustomerTypes.includes(type.key)" (change)="toggleCustomerType(type.key, $any($event.target).checked)" />
+                <span>{{ type.label }}</span>
+              </label>
+            </fieldset>
+            <fieldset *ngIf="!consultation && !showArchived && globalService.hasTenantFeature('stamping')">
+              <legend>Indirizzo di lavoro</legend>
+              <label class="customer-filter-option">
+                <input type="checkbox" class="form-check-input" [(ngModel)]="onlyWorkplaceIssues" (ngModelChange)="changeCustomerFilters()" />
+                <span>Problemi di localizzazione <span class="badge bg-warning text-dark">{{ workplaceIssueCount }}</span></span>
+              </label>
+              <p class="small text-muted">Include indirizzi incompleti, da verificare o non localizzati ed errori del servizio.</p>
+            </fieldset>
+            <button type="button" class="btn btn-link btn-sm" [disabled]="!selectedFilterCount" (click)="clearCustomerFilters()">Azzera filtri</button>
+          </div>
+        </details>
         <label class="customer-search-field">
           <span class="visually-hidden">Cerca cliente</span>
           <i class="fas fa-search" aria-hidden="true"></i>
@@ -57,6 +78,10 @@
       </div>
     </header>
     <p *ngIf="listLoading" role="status" class="px-3">Caricamento clienti…</p>
+
+    <p *ngIf="workplaceVerificationRunning" role="status" class="px-3 small">Verifica automatica degli indirizzi in corso: gli avvisi si aggiornano man mano.</p>
+    <p *ngIf="workplaceServiceUnavailable && !workplaceVerificationRunning" role="status" class="alert alert-warning mx-3">Il servizio di localizzazione non è disponibile. Il controllo automatico riproverà; gli indirizzi in attesa restano segnalati.</p>
+    <p *ngIf="workplaceIssuesError" role="alert" class="alert alert-warning mx-3">{{ workplaceIssuesError }}</p>
 
     <!-- LISTA CLIENTI -->
     <div class="container">
@@ -292,6 +317,7 @@
                     <mat-icon>assignment_turned_in</mat-icon>
                   </button>
 
+                  <button type="button" *ngIf="globalService.hasTenantFeature('workAlerts') && globalService.hasPermission('WORK_ALERTS_VIEW')" mat-raised-button [routerLink]="['/homeAdmin/listCustomer', customer.numeroCliente, 'work-alerts']" class="mv-record-action" title="Avvisi all’ingresso" aria-label="Avvisi all’ingresso"><mat-icon>campaign</mat-icon></button>
                   <button type="button" *ngIf="globalService.hasTenantFeature('workRegister') && globalService.hasPermission('WORK_REGISTER_VIEW')" mat-raised-button [routerLink]="['/homeAdmin/listCustomer', customer.numeroCliente, 'work-registers']" class="mv-record-action action-with-tooltip" title="Registri del lavoro" aria-label="Registri del lavoro" data-tooltip="Registri del lavoro"><mat-icon>checklist</mat-icon></button>
                   <button type="button" *ngIf="globalService.hasTenantFeature('workCompletion') && globalService.hasPermission('QUALITY_CONTROL_VIEW')" mat-raised-button [routerLink]="['/homeAdmin/listCustomer', customer.numeroCliente, 'quality-control']" class="mv-record-action mv-record-action--evidence action-with-tooltip" title="Controlli qualità interni" aria-label="Controlli qualità interni" data-tooltip="Controlli qualità interni"><mat-icon>fact_check</mat-icon></button>
 

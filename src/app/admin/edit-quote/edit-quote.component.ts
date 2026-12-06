@@ -307,14 +307,18 @@ export class EditQuoteComponent {
 
   onBillingAddressChoice(): void { this.refreshVisibleQuoteFields(); }
 
+  private readonly editedFields = new Set<string>();
+
   updateField(field: TenantFieldMappingFieldConfig, value: any): void {
+    this.editedFields.add(field.dbColumn);
+    if (field.key) this.editedFields.add(field.key);
     const target = this.quoteModelService as unknown as Record<string, any>;
     target[field.dbColumn] = value;
     if (field.key && field.key !== field.dbColumn) {
       target[field.key] = value;
     }
     this.globalService.clearHiddenFieldValues('quote', target);
-    this.globalService.applyFieldDefaults('quote', target);
+    this.globalService.applyFieldDefaults('quote', target, this.editedFields);
     this.globalService.applyCalculatedFields('quote', target);
     this.quoteModelService = Object.assign(this.quoteModelService, target);
     delete this.validationErrors[mappedFieldKey(field)];
@@ -353,7 +357,7 @@ export class EditQuoteComponent {
     const target = this.quoteModelService as unknown as Record<string, any>;
     target['tipoPreventivo'] = String(value || '').trim();
     this.globalService.clearHiddenFieldValues('quote', target);
-    this.globalService.applyFieldDefaults('quote', target);
+    this.globalService.applyFieldDefaults('quote', target, this.editedFields);
     this.globalService.applyCalculatedFields('quote', target);
     this.refreshVisibleQuoteFields();
   }

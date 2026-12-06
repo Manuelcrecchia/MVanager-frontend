@@ -37,13 +37,6 @@ export class AppComponent {
   private tenantConfigRefreshInProgress = false;
   subscriptionNoticeDismissed = false;
 
-  get showAiAssistant(): boolean {
-    return Boolean(this.globalService.token) &&
-      !this.router.url.startsWith('/consultazione') &&
-      !this.isLoginRoute() &&
-      !this.isPublicRoute();
-  }
-
   get subscriptionNotice(): { tone: 'warning' | 'urgent'; message: string } | null {
     if (this.subscriptionNoticeDismissed) return null;
     // A remembered token can still exist while the login screen is shown.

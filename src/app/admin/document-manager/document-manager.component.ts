@@ -1,3 +1,5 @@
+import { DocumentUploadSelection, documentSelection } from '../../shared/document-upload-selection';
+import { uploadDocumentBatch, documentUploadSummary } from '../../shared/document-upload-batch';
 import { DocumentExplorerEntry, DocumentExplorerAction, CustomerDocumentVisibility, DocumentFolder, documentFolderEntry } from '../../shared/document-explorer/document-explorer.component';
 import { oversizedDocumentMessage, documentUploadError } from '../../shared/document-upload-limits';
 import { downloadFile } from '../../shared/file-download';
@@ -147,7 +149,7 @@ export class DocumentManagerComponent implements OnInit, OnDestroy {
     this.createFolder();
   }
 
-  uploadExplorerFiles(files: File[]): void {
+  uploadExplorerFiles(files: File[] | DocumentUploadSelection): void {
     void this.uploadFiles(files);
   }
 
@@ -670,63 +672,22 @@ export class DocumentManagerComponent implements OnInit, OnDestroy {
     this.uploadFiles(files);
   }
 
-  private async uploadFiles(files: File[], resetInput?: () => void): Promise<void> {
-    if (this.documentBusy) return;
-    if (this.isDeadlineManagedFolder()) {
-      resetInput?.();
-      return alert('La cartella Scadenze è gestita automaticamente dalle scadenze.');
-    }
-    if (!files.length) {
-      resetInput?.();
-      return;
-    }
-
-    const sizeError = oversizedDocumentMessage(files);
+  private async uploadFiles(value: File[] | DocumentUploadSelection, resetInput?: () => void): Promise<void> {
+    if (this.documentBusy || this.destroyed) return;
+    if (this.isDeadlineManagedFolder()) { resetInput?.(); alert('La cartella Scadenze è gestita automaticamente dalle scadenze.'); return; }
+    let selection: DocumentUploadSelection;
+    try { selection = documentSelection(value); } catch (error: any) { resetInput?.(); alert(error.message); return; }
+    if (!selection.files.length && !selection.directories.length) { resetInput?.(); return; }
+    const sizeError = oversizedDocumentMessage(selection.files.map(item => item.file));
     if (sizeError) { resetInput?.(); alert(sizeError); return; }
-
     this.isUploading = true;
-    const folder = this.selectedFolder;
-    const userId = this.userId;
-    const isCustomer = this.isCustomer;
-    const prefix = this.prefix;
-    const failed: string[] = [];
-
-    // The durable save queue preserves order within the documents domain.
-    // Wait for each confirmation before submitting the next file.
-    for (const file of files) {
-      const formData = new FormData();
-      formData.append('document', file);
-      formData.append('folder', folder);
-      formData.append(isCustomer ? 'numeroCliente' : 'employeeId', userId);
-      formData.append('prefix', prefix);
-
-      try {
-        await firstValueFrom(this.http.post(
-          this.globalService.url + 'documents/upload',
-          formData,
-        ));
-      } catch (err: any) {
-        console.error('Errore upload documento:', err);
-        const message = documentUploadError(err, this.parseServerError(err));
-        failed.push(`${file.name}: ${message}`);
-      }
-    }
-
-    this.isUploading = false;
-    resetInput?.();
-    this.loadFiles();
-
-    if (failed.length) {
-      const uploadedCount = files.length - failed.length;
-      alert(
-        uploadedCount > 0
-          ? `${uploadedCount} documento/i caricati, ${failed.length} non caricati.\n${failed.join('\n')}`
-          : `Errore upload:\n${failed.join('\n')}`,
-      );
-      return;
-    }
-
-    alert(files.length === 1 ? 'Documento caricato!' : `${files.length} documenti caricati!`);
+    const fields: Record<string, string> = { folder: this.selectedFolder };
+    fields[this.isCustomer ? 'numeroCliente' : 'employeeId'] = this.userId; fields['prefix'] = this.prefix;
+    try {
+      const result = await uploadDocumentBatch(this.http, this.appDialog, this.globalService.url + 'documents/upload', fields, selection);
+      this.loadFiles(); if (selection.directories.length) this.loadFolders();
+      alert(documentUploadSummary(result));
+    } finally { this.isUploading = false; resetInput?.(); }
   }
 
   private getFileType(filename: string): 'pdf' | 'image' | 'signed' | 'other' {

@@ -424,3 +424,11 @@ h1 {
     min-height: 540px;
   }
 }
+
+.signer-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin:18px 0}.signer-fields label{display:flex;flex-direction:column;gap:8px}.signer-fields input{width:100%;box-sizing:border-box;padding:12px;border:1px solid #b9c9de;border-radius:8px;font:inherit}.declaration{padding:12px 0;border-bottom:1px solid #e1e8f0}.declaration small{display:inline-block;color:#596b7e;margin-left:6px}.clause-references{padding-left:34px;white-space:pre-wrap;overflow-wrap:anywhere}.specific-approval{background:#edf4fd;padding:12px;border-radius:8px}.choice-receipt{padding:20px;border:1px solid #b9d5bf;background:#f1faf3;border-radius:12px}.notice p{overflow-wrap:anywhere}.declaration span{white-space:pre-wrap;overflow-wrap:anywhere}
+
+.withdrawal-panel { margin-top:1.5rem; padding:1.2rem; border:1px solid var(--mv-border,#d4d8e0); border-radius:14px; background:var(--mv-surface,#fff); }
+.withdrawal-panel h3 { margin-top:0; }
+.withdrawal-panel label { display:grid; gap:.4rem; margin:.8rem 0; }
+.withdrawal-panel input { width:100%; min-height:44px; padding:.6rem; border:1px solid #aeb8c8; border-radius:8px; }
+.withdrawal-panel button { margin:.4rem .6rem .4rem 0; min-height:44px; white-space:normal; }
