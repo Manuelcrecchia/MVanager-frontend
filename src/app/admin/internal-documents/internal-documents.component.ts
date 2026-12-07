@@ -26,6 +26,8 @@ export class InternalDocumentsComponent implements OnInit, OnDestroy {
   files: any[] = [];
   pdfBase64: string = '';
   imageUrl: string = '';
+  wordBlob: Blob | null = null;
+  wordError = '';
   newFolderName: string = '';
   documentSearch: string = '';
   isFileDragActive = false;
@@ -39,7 +41,7 @@ export class InternalDocumentsComponent implements OnInit, OnDestroy {
   ngOnDestroy(): void { this.destroyed = true; this.folderRequest++; this.fileRequest++; this.previewRequest++; this.clearImageUrl(); }
 
   currentFilename: string = '';
-  fileType: 'pdf' | 'image' | 'signed' | 'other' = 'other';
+  fileType: 'pdf' | 'image' | 'signed' | 'docx' | 'other' = 'other';
 
   constructor(
     private router: Router,
@@ -162,6 +164,7 @@ export class InternalDocumentsComponent implements OnInit, OnDestroy {
     this.pdfBase64 = '';
     this.clearImageUrl();
     this.currentFilename = '';
+    this.wordBlob = null; this.wordError = '';
     this.fileType = 'other';
   }
 
@@ -347,6 +350,7 @@ export class InternalDocumentsComponent implements OnInit, OnDestroy {
     const request = ++this.previewRequest;
     this.currentFilename = filename;
     this.fileType = this.getFileType(this.displayFileName(fileOrName) || filename);
+    this.wordBlob = null; this.wordError = '';
     this.pdfBase64 = '';
     this.clearImageUrl();
 
@@ -355,6 +359,15 @@ export class InternalDocumentsComponent implements OnInit, OnDestroy {
     }
 
     const body = { folder: this.selectedFolder, filename };
+    if (this.fileType === 'docx') {
+      this.http.post(this.globalService.url + 'admin/internal-documents/downloadSecure', body, {
+        headers: this.globalService.headers, responseType: 'blob',
+      }).subscribe({
+        next: blob => { if (!this.destroyed && request === this.previewRequest) this.wordBlob = blob; },
+        error: () => { if (!this.destroyed && request === this.previewRequest) this.wordError = 'Impossibile caricare il documento Word.'; },
+      });
+      return;
+    }
 
     if (this.fileType === 'image') {
       this.http
@@ -518,10 +531,11 @@ export class InternalDocumentsComponent implements OnInit, OnDestroy {
     return `${v.toFixed(i === 0 ? 0 : 1)} ${units[i]}`;
   }
 
-  private getFileType(filename: string): 'pdf' | 'image' | 'signed' | 'other' {
+  private getFileType(filename: string): 'pdf' | 'image' | 'signed' | 'docx' | 'other' {
     const lower = String(filename || '').toLowerCase();
     if (/\.(png|jpe?g|gif|webp|bmp|svg)$/i.test(lower)) return 'image';
     if (lower.endsWith('.pdf')) return 'pdf';
+    if (lower.endsWith('.docx')) return 'docx';
     if (lower.endsWith('.p7m')) return 'signed';
     return 'other';
   }

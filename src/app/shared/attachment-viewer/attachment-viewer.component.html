@@ -39,6 +39,7 @@
         <span>{{ viewer.state.error }}</span>
       </div>
       <ng-container *ngIf="!viewer.state.loading && !viewer.state.error">
+        <app-docx-preview *ngIf="viewer.state.kind === 'docx'" [blob]="viewer.state.blob" [name]="viewer.state.name"></app-docx-preview>
         <iframe *ngIf="viewer.state.kind === 'pdf'" class="attachment-viewer-frame" [src]="viewer.state.safeUrl" [title]="viewer.state.name"></iframe>
         <img *ngIf="viewer.state.kind === 'image'" class="attachment-viewer-image" [src]="viewer.state.objectUrl" [alt]="viewer.state.name" />
         <video *ngIf="viewer.state.kind === 'video'" class="attachment-viewer-media" [src]="viewer.state.objectUrl" controls></video>

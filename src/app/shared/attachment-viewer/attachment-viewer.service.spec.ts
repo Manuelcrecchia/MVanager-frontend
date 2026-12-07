@@ -47,7 +47,7 @@ describe('AttachmentViewerService', () => {
     expect(service.previewKind('video/mp4')).toBe('video');
     expect(service.previewKind('audio/mpeg')).toBe('audio');
     expect(service.previewKind('text/plain')).toBe('text');
-    expect(service.previewKind('application/vnd.openxmlformats-officedocument.wordprocessingml.document')).toBe('unsupported');
+    expect(service.previewKind('application/vnd.openxmlformats-officedocument.wordprocessingml.document')).toBe('docx');
   });
 });
 

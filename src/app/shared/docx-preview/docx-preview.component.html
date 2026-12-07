@@ -1,0 +1,4 @@
+<p class="word-status" *ngIf="loading && !error" role="status">Preparazione anteprima Word…</p>
+<p class="word-status word-error" *ngIf="error" role="alert">{{error}} Puoi comunque scaricare il file originale.</p>
+<iframe #frame sandbox="allow-same-origin" [srcdoc]="shell" (load)="ready()" [title]="'Anteprima Word: '+name" [hidden]="!!error"></iframe>
+<small *ngIf="!loading && !error">L’impaginazione dell’anteprima può differire da Word.</small>

@@ -78,6 +78,12 @@
         </button>
       </div>
 
+      <section *ngIf="currentFilename && fileType === 'docx'" class="signed-viewer" aria-label="Anteprima Word">
+        <h2>{{ displayFileName(currentFilename) }}</h2>
+        <p *ngIf="wordError" role="alert">{{ wordError }}</p>
+        <app-docx-preview *ngIf="!wordError" [blob]="wordBlob" [name]="displayFileName(currentFilename)"></app-docx-preview>
+        <button type="button" class="btn btn-primary" (click)="downloadCurrentFile(currentFilename)">Scarica originale</button>
+      </section>
       <div *ngIf="currentFilename && fileType === 'other'" class="signed-viewer">
         <div class="signed-icon">📄</div>
         <h3>Anteprima non disponibile</h3>

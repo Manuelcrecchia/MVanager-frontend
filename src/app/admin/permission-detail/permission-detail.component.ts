@@ -20,6 +20,8 @@ export class PermissionDetailComponent implements OnInit {
   loading = true;
   errorMessage = '';
   private categoryLabels = new Map<string, string>();
+  private attachmentSource: unknown;
+  private attachmentList: any[] = [];
 
   constructor(
     private http: HttpClient,
@@ -86,13 +88,17 @@ export class PermissionDetailComponent implements OnInit {
 
   get attachments(): any[] {
     const value = this.request?.allegati;
-    if (!value) return [];
+    // Keep the entries stable between change detection cycles: replacing them
+    // on every mouse/pointer event destroys the button before its click fires.
+    if (value === this.attachmentSource) return this.attachmentList;
+    this.attachmentSource = value;
     try {
       const parsed = typeof value === 'string' ? JSON.parse(value) : value;
-      return Array.isArray(parsed) ? parsed : [];
+      this.attachmentList = Array.isArray(parsed) ? parsed : [];
     } catch {
-      return [];
+      this.attachmentList = [];
     }
+    return this.attachmentList;
   }
 
   openAttachment(attachment: any, index: number): void {

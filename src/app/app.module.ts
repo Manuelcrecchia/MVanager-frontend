@@ -141,6 +141,7 @@ import { MissingContactDialogComponent } from './shared/missing-contact-dialog/m
 import { CustomerWorkCompletionComponent } from './admin/customer-work-completion/customer-work-completion.component';
 import { CustomerAssetsGuidedUpdateComponent } from './admin/customer-assets-guided-update/customer-assets-guided-update.component';
 import { AttachmentViewerComponent } from './shared/attachment-viewer/attachment-viewer.component';
+import { DocxPreviewComponent } from './shared/docx-preview/docx-preview.component';
 import { ReliableTapDirective } from './shared/reliable-tap.directive';
 import { ReliableDetailsDirective } from './shared/reliable-details.directive';
 
@@ -218,7 +219,7 @@ registerLocaleData(localeIt);
     AttachmentViewerComponent,
     ReliableDetailsDirective,
   ],
-  imports: [BadgePriorityDirective, CustomerWorkRegisterSettingsComponent, ShiftExportComponent,
+  imports: [DocxPreviewComponent, BadgePriorityDirective, CustomerWorkRegisterSettingsComponent, ShiftExportComponent,
     DocumentExplorerComponent,
     AccessScopePickerComponent,
     BillingAddressLinkComponent,

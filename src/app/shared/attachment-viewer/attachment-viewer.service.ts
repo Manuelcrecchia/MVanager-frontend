@@ -3,8 +3,9 @@ import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { Observable, Subscription, combineLatest, of, map, catchError, startWith } from 'rxjs';
 import { downloadFile, fileDownloadIO } from '../file-download';
 import { PopupServiceService } from '../../componenti/popup/popup-service.service';
+import { DOCX_MIME } from '../docx-preview/docx-preview.component';
 
-export type AttachmentPreviewKind = 'pdf' | 'image' | 'video' | 'audio' | 'text' | 'unsupported';
+export type AttachmentPreviewKind = 'pdf' | 'image' | 'video' | 'audio' | 'text' | 'docx' | 'unsupported';
 
 export interface ViewableAttachment {
   originalName?: string;
@@ -156,6 +157,7 @@ export class AttachmentViewerService {
   }
 
   previewKind(mimeType: string): AttachmentPreviewKind {
+    if (mimeType === DOCX_MIME) return 'docx';
     if (mimeType === 'application/pdf') return 'pdf';
     if (mimeType.startsWith('image/')) return 'image';
     if (mimeType.startsWith('video/')) return 'video';
@@ -198,6 +200,7 @@ export class AttachmentViewerService {
     const extension = filename.toLowerCase().split('.').pop() || '';
     return ({
       pdf: 'application/pdf',
+      docx: DOCX_MIME,
       png: 'image/png',
       jpg: 'image/jpeg',
       jpeg: 'image/jpeg',

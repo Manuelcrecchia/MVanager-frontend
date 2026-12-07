@@ -33,15 +33,13 @@
 
       <section class="permission-attachments" *ngIf="attachments.length">
         <h3>Allegati</h3>
-        <input
+        <button
           type="button"
+          appReliableTap
           class="btn permission-attachment"
           *ngFor="let attachment of attachments; let attachmentIndex = index"
-          [value]="'📎 ' + (attachment.filename || 'Allegato')"
-          (click)="openAttachment(attachment, attachmentIndex)"
-          (keydown.enter)="openAttachment(attachment, attachmentIndex)"
-          (keydown.space)="openAttachment(attachment, attachmentIndex)"
-        />
+          (reliableTap)="openAttachment(attachment, attachmentIndex)"
+        >📎 {{ attachment.filename || 'Allegato' }}</button>
       </section>
     </article>
   </div>

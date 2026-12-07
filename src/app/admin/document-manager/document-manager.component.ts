@@ -56,7 +56,8 @@ export class DocumentManagerComponent implements OnInit, OnDestroy {
   private sharingRequest=0;
 
   currentFilename: string = ''; // 👈 NECESSARIO PER STAMPA E DOWNLOAD CORRETTI
-  fileType: 'pdf' | 'image' | 'signed' | 'other' = 'other';
+  fileType: 'pdf' | 'image' | 'signed' | 'docx' | 'other' = 'other';
+  wordError = '';
   imageBase64: string = '';
   fileBlob: Blob | null = null;
   private routeParamsSubscription?: Subscription;
@@ -595,6 +596,7 @@ export class DocumentManagerComponent implements OnInit, OnDestroy {
     this.pdfBase64 = '';
     this.imageBase64 = '';
     this.fileBlob = null;
+    this.wordError = '';
     this.currentFilename = '';
     this.fileType = 'other';
   }
@@ -690,12 +692,13 @@ export class DocumentManagerComponent implements OnInit, OnDestroy {
     } finally { this.isUploading = false; resetInput?.(); }
   }
 
-  private getFileType(filename: string): 'pdf' | 'image' | 'signed' | 'other' {
+  private getFileType(filename: string): 'pdf' | 'image' | 'signed' | 'docx' | 'other' {
     const lower = filename.toLowerCase();
     const ext = lower.split('.').pop() || '';
     const imageExts = ['jpg', 'jpeg', 'png', 'gif', 'bmp', 'webp', 'svg'];
     if (lower.endsWith('.p7m')) return 'signed';
     if (ext === 'pdf') return 'pdf';
+    if (ext === 'docx') return 'docx';
     if (imageExts.includes(ext)) return 'image';
     return 'other';
   }
@@ -779,6 +782,7 @@ export class DocumentManagerComponent implements OnInit, OnDestroy {
         error: (err) => {
           if (this.destroyed || request !== this.previewRequest) return;
           console.error('Errore caricamento file:', err);
+          this.wordError = 'Impossibile caricare il documento Word.';
           alert('Errore durante il caricamento dei dati');
         },
       });

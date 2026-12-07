@@ -158,6 +158,14 @@
         </section>
 
         <!-- FILE VIEWER - OTHER -->
+        <section class="mv-card mv-viewer" *ngIf="fileType === 'docx' && currentFilename" aria-label="Anteprima Word">
+          <div class="mv-card__head"><h3>{{ displayFileName(currentFilename) }}</h3></div>
+          <div class="mv-card__body">
+            <p *ngIf="wordError" role="alert">{{ wordError }}</p>
+            <app-docx-preview *ngIf="!wordError" [blob]="fileBlob" [name]="displayFileName(currentFilename)"></app-docx-preview>
+            <button type="button" class="btn btn-primary" (click)="downloadCurrentFile(currentFilename)">Scarica originale</button>
+          </div>
+        </section>
         <section class="mv-card mv-viewer" *ngIf="fileType === 'other' && currentFilename">
           <div class="mv-card__head mv-viewer-head">
             <div>
