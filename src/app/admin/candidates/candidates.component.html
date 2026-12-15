@@ -2,9 +2,7 @@
   <header class="candidate-toolbar mv-entity-toolbar">
     <div class="candidate-toolbar__left mv-entity-toolbar__title">
       <h1>Candidati e colloqui</h1>
-      <button class="btn btn-back-glass" type="button" (click)="back()">
-        &larr; Torna Indietro
-      </button>
+      <button class="mv-toolbar-back mv-back-button" type="button" (click)="back()"><span class="mv-back-button__icon" aria-hidden="true">←</span> <span>Torna indietro</span></button>
       <button class="btn btn-pink" type="button" (click)="openNewForm()" [disabled]="!canManage">
         <i class="fas fa-plus me-1"></i> Nuovo
       </button>

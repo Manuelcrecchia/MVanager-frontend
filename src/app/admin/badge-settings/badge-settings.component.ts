@@ -7,7 +7,7 @@ import { BadgePriorityDirective } from '../../shared/badge-priority.directive';
 
 @Component({ selector: 'app-badge-settings', standalone: true, imports: [CommonModule, FormsModule, BadgePriorityDirective],
   template: `<section class="standard-management-page">
-    <header class="mv-entity-toolbar"><div class="mv-entity-toolbar__title"><h1>Importanza badge</h1></div><div class="mv-entity-toolbar__controls"><button type="button" class="btn mv-toolbar-back" (click)="back()">← Torna indietro</button></div></header>
+    <header class="mv-entity-toolbar"><div class="mv-entity-toolbar__title"><h1>Importanza badge</h1></div><div class="mv-entity-toolbar__controls"><button type="button" class="mv-toolbar-back mv-back-button" (click)="back()"><span class="mv-back-button__icon" aria-hidden="true">←</span> <span>Torna indietro</span></button></div></header>
     <div class="badge-settings-panel">
       <p>Scegli l’importanza degli avvisi per il tuo profilo in questa azienda. Le tue scelte si ritrovano anche sugli altri dispositivi.</p>
       <p>Verde: bassa · Giallo: media · Rosso: alta. Un gruppo mostra il colore dell’avviso più importante presente. Le categorie partono tutte da Alta.</p>

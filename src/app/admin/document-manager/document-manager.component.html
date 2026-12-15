@@ -10,7 +10,7 @@
     </div>
   </div>
   <div class="mv-entity-toolbar__controls">
-    <button class="mv-toolbar-back" type="button" (click)="back()">&larr; Torna indietro</button>
+    <button class="mv-toolbar-back mv-back-button" type="button" (click)="back()"><span class="mv-back-button__icon" aria-hidden="true">←</span> <span>Torna indietro</span></button>
   </div>
 </header>
 <div class="mv-bg"><div class="mv-page container-fluid"><div class="document-workspace">
@@ -84,6 +84,8 @@
             </ng-template>
           </div>
         </section>
+
+        <p *ngIf="fileFormatNotice" class="alert alert-info" role="status">{{ fileFormatNotice }}</p>
 
         <!-- FILE VIEWER - IMAGE -->
         <section class="mv-card mv-viewer" *ngIf="imageBase64 && fileType === 'image'">

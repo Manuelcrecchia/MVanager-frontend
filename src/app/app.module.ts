@@ -1,3 +1,4 @@
+import { PasswordToggleComponent } from './shared/password-toggle.component';
 import { CustomerEmailConfirmationsComponent } from './shared/customer-email-confirmations/customer-email-confirmations.component';
 import { CustomerEmailRefreshInterceptor } from './service/customer-email-events.service';
 import { BadgePriorityDirective } from './shared/badge-priority.directive';
@@ -219,7 +220,7 @@ registerLocaleData(localeIt);
     AttachmentViewerComponent,
     ReliableDetailsDirective,
   ],
-  imports: [DocxPreviewComponent, BadgePriorityDirective, CustomerWorkRegisterSettingsComponent, ShiftExportComponent,
+  imports: [PasswordToggleComponent, DocxPreviewComponent, BadgePriorityDirective, CustomerWorkRegisterSettingsComponent, ShiftExportComponent,
     DocumentExplorerComponent,
     AccessScopePickerComponent,
     BillingAddressLinkComponent,

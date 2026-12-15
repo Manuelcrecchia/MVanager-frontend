@@ -1,5 +1,5 @@
 import {numberingServiceStub} from './shared/numbering.spec-support';
-import { HttpBackend, HttpErrorResponse, HttpRequest, HttpResponse } from '@angular/common/http';
+import { HttpBackend, HttpErrorResponse, HttpHeaders, HttpParams, HttpRequest, HttpResponse } from '@angular/common/http';
 import { Injector } from '@angular/core';
 import { firstValueFrom, of, throwError } from 'rxjs';
 import { AuthInterceptorService } from './auth-interceptor.service';
@@ -98,4 +98,55 @@ describe('AuthInterceptorService errori di accesso', () => {
     expect(global.logout).toHaveBeenCalledTimes(1);
     expect(popup.showHttpError).toHaveBeenCalledTimes(1);
   });
+});
+
+describe('AuthInterceptorService link pubblici dei preventivi', () => {
+  let interceptor: AuthInterceptorService;
+  let global: any;
+  let popup: any;
+  const url = 'https://api.example.test/quotes/accept/' + 'a'.repeat(48) + '/details';
+  beforeEach(() => {
+    global = { ...numberingServiceStub(), token: 'expired-private-session', logout: jasmine.createSpy('logout') };
+    popup = { showHttpError: jasmine.createSpy(), scheduleHttpError: jasmine.createSpy() };
+    interceptor = new AuthInterceptorService(global, { tenant: 'remembered-other-company' } as any, popup,
+      { intercept: (request: any, send: any) => send(request) } as any);
+  });
+
+  it('usa l’azienda del link e non l’account privato ricordato nel browser', async () => {
+    const request = new HttpRequest('GET', url, {
+      params: new HttpParams().set('tenant', 'link-company'),
+      headers: new HttpHeaders({ Authorization: 'Bearer another-private-session', 'X-Tenant-Id': 'remembered-other-company' }),
+    });
+    let sent: HttpRequest<any> | undefined;
+    await firstValueFrom(interceptor.intercept(request, { handle: value => { sent = value; return of(new HttpResponse({ body: {} })); } }));
+    expect(sent?.headers.get('X-Tenant-Id')).toBe('link-company');
+    expect(sent?.headers.has('Authorization')).toBeFalse();
+  });
+
+  it('mantiene autenticazione e controllo sessione sugli invii riservati agli amministratori', async () => {
+    let sent: HttpRequest<any> | undefined;
+    const error = new HttpErrorResponse({ status: 401 });
+    const request = new HttpRequest('POST', 'https://api.example.test/quotes/sendAcceptanceRequest?returnTo=' + encodeURIComponent(url), {});
+    await expectAsync(firstValueFrom(interceptor.intercept(request, { handle: value => { sent = value; return throwError(() => error); } }))).toBeRejectedWith(error);
+    expect(sent?.headers.get('Authorization')).toBe('Bearer expired-private-session');
+    expect(sent?.headers.get('X-Tenant-Id')).toBe('remembered-other-company');
+    expect(global.logout).toHaveBeenCalled();
+  });
+
+  it('senza azienda nel link lascia al server la risoluzione dall’host', async () => {
+    let sent: HttpRequest<any> | undefined;
+    await firstValueFrom(interceptor.intercept(new HttpRequest('GET', url), { handle: value => { sent = value; return of(new HttpResponse({ body: {} })); } }));
+    expect(sent?.headers.has('X-Tenant-Id')).toBeFalse();
+    expect(sent?.headers.has('Authorization')).toBeFalse();
+  });
+
+  for (const status of [401, 403, 410, 429]) {
+    it(`lascia alla pagina pubblica l’errore ${status} senza logout o messaggi sulla sessione privata`, async () => {
+      const error = new HttpErrorResponse({ status, error: { error: 'Errore del link' } });
+      await expectAsync(firstValueFrom(interceptor.intercept(new HttpRequest('GET', url), { handle: () => throwError(() => error) }))).toBeRejectedWith(error);
+      expect(global.logout).not.toHaveBeenCalled();
+      expect(popup.showHttpError).not.toHaveBeenCalled();
+      expect(popup.scheduleHttpError).not.toHaveBeenCalled();
+    });
+  }
 });

@@ -119,6 +119,7 @@ export class CreateShiftComponent implements OnInit, OnDestroy {
   shiftConflict = false;
   hasConflictDraft = false;
   isSaving = false;
+  private confirmingCaptains = false;
 
   constructor(
     private http: HttpClient,
@@ -972,8 +973,8 @@ export class CreateShiftComponent implements OnInit, OnDestroy {
       });
   }
 
-  async finalSave(forceSave = false): Promise<void> {
-    if (this.isSaving) return;
+  async finalSave(forceSave = false, confirmedCaptainsSnapshot = ''): Promise<void> {
+    if (this.isSaving || this.confirmingCaptains) return;
     if(this.appointments.some(a=>a.isExtra&&a.selectedCustomerNumero&&!a.selectedCategoryKey)){this.saveStatus='Seleziona la categoria dei lavori extra collegati al cliente.';return;}
     if (this.pendingDeletion) { this.saveStatus = 'Attendo la conferma della rimozione del turno. Le modifiche sono conservate.'; return; }
     if (!this.shiftVersion) {
@@ -1025,6 +1026,39 @@ export class CreateShiftComponent implements OnInit, OnDestroy {
         equipmentKeys: this.normalizeEquipmentAssignments(this.assignedEquipment[app.id] || []),
       };
     });
+
+    const confirmationSnapshot = JSON.stringify(this.shiftSnapshot());
+    const multipleCaptains = payload.flatMap((item) => {
+      const assigned = new Set(item.employeeIds.map(Number));
+      const captains = [...new Set(item.capisquadra.map(Number))].filter(id => assigned.has(id));
+      if (captains.length < 2) return [];
+      const names = captains.map(id => {
+        const employee = this.employeeList.find(employee => Number(employee.id) === id);
+        return [employee?.nome, employee?.cognome].filter(Boolean).join(' ').trim() || `Dipendente #${id}`;
+      });
+      const time = item.startDate?.slice(11, 16);
+      return [`${item.title || 'Lavoro senza titolo'}${time ? ' · ' + time : ''}\nCapisquadra: ${names.join(', ')}`];
+    });
+    if (multipleCaptains.length && confirmedCaptainsSnapshot !== confirmationSnapshot) {
+      this.confirmingCaptains = true;
+      let proceed = false;
+      try {
+        proceed = await this.appDialog.confirm(
+          `Hai selezionato più capisquadra per questi lavori del ${dateStr.split('-').reverse().join('/')}:
+
+${multipleCaptains.join('\n\n')}
+
+Vuoi procedere con il salvataggio dei turni?`,
+          'Più capisquadra selezionati',
+          { confirmLabel: 'Procedi e salva', cancelLabel: 'Torna ai turni' },
+        );
+      } finally { this.confirmingCaptains = false; }
+      if (!proceed) { this.saveStatus = 'Salvataggio annullato. Le modifiche restano da salvare.'; return; }
+      if (this.formatDate(this.selectedDate) !== dateStr || JSON.stringify(this.shiftSnapshot()) !== confirmationSnapshot) {
+        this.saveStatus = 'I turni sono cambiati durante la conferma. Controllali e premi di nuovo Salva.';
+        return;
+      }
+    }
 
     this.pendingSave = undefined;
     this.isSaving = true;
@@ -1080,7 +1114,7 @@ export class CreateShiftComponent implements OnInit, OnDestroy {
               { confirmLabel: 'Salva comunque' },
             );
             if (proceed) {
-              this.finalSave(true);
+              this.finalSave(true, confirmationSnapshot);
             }
             return;
           }

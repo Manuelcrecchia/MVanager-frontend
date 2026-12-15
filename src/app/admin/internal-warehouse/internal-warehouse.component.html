@@ -1,8 +1,6 @@
 <div class="warehouse-page standard-management-page">
   <header class="warehouse-topbar mv-entity-toolbar" *ngIf="!['requests', 'list', 'material-orders', 'orders', 'products'].includes(activeTab)">
-    <button class="btn warehouse-back-button" type="button" (click)="goBack()">
-      &larr; Indietro
-    </button>
+    <button class="warehouse-back-button mv-toolbar-back mv-back-button" type="button" (click)="goBack()"><span class="mv-back-button__icon" aria-hidden="true">←</span> <span>Torna indietro</span></button>
     <div class="warehouse-section-heading" aria-live="polite">
       <span>Sezione corrente</span>
       <h1>{{ activeTabLabel }}</h1>
@@ -16,7 +14,7 @@
   <header class="request-page-toolbar mv-entity-toolbar" *ngIf="['list', 'material-orders', 'orders', 'products'].includes(activeTab)">
     <div class="mv-entity-toolbar__title">
       <h1>{{ entityPageTitle }}</h1>
-      <button class="btn mv-toolbar-back mv-mobile-home-back" type="button" *ngIf="currentEntityView === 'list'" (click)="goBack()">&larr; Torna indietro</button>
+      <button class="mv-mobile-home-back mv-toolbar-back mv-back-button" type="button" *ngIf="currentEntityView === 'list'" (click)="goBack()"><span class="mv-back-button__icon" aria-hidden="true">←</span> <span>Torna indietro</span></button>
       <button class="mv-toolbar-primary" type="button" *ngIf="currentEntityView === 'list' && (activeTab !== 'list' || canManageProducts) && (activeTab !== 'material-orders' || materialOrderStatusView === 'to-prepare')" (click)="openEntityNew()">
         <i class="fas fa-plus" aria-hidden="true"></i> Nuovo
       </button>
@@ -43,7 +41,7 @@
     </div>
     <ng-template #entityBackControls>
       <div class="mv-entity-toolbar__controls">
-        <button class="mv-toolbar-back" type="button" (click)="closeEntityView()">&larr; Torna indietro</button>
+        <button class="mv-toolbar-back mv-back-button" type="button" (click)="closeEntityView()"><span class="mv-back-button__icon" aria-hidden="true">←</span> <span>Torna indietro</span></button>
       </div>
     </ng-template>
   </header>
@@ -51,7 +49,7 @@
   <header class="request-page-toolbar mv-entity-toolbar" *ngIf="activeTab === 'requests'">
     <div class="mv-entity-toolbar__title">
       <h1>{{ requestPageTitle }}</h1>
-      <button class="btn mv-toolbar-back mv-mobile-home-back" type="button" *ngIf="requestView === 'list'" (click)="goBack()">&larr; Torna indietro</button>
+      <button class="mv-mobile-home-back mv-toolbar-back mv-back-button" type="button" *ngIf="requestView === 'list'" (click)="goBack()"><span class="mv-back-button__icon" aria-hidden="true">←</span> <span>Torna indietro</span></button>
       <button class="mv-toolbar-primary" type="button" *ngIf="requestView === 'list' && canRegisterOut" (click)="openNewProductRequest()">
         <i class="fas fa-plus" aria-hidden="true"></i> Nuovo
       </button>
@@ -69,7 +67,7 @@
     </div>
     <ng-template #requestBackControls>
       <div class="mv-entity-toolbar__controls">
-        <button class="mv-toolbar-back" type="button" (click)="closeProductRequestView()">&larr; Torna indietro</button>
+        <button class="mv-toolbar-back mv-back-button" type="button" (click)="closeProductRequestView()"><span class="mv-back-button__icon" aria-hidden="true">←</span> <span>Torna indietro</span></button>
       </div>
     </ng-template>
   </header>

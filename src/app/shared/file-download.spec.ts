@@ -40,7 +40,9 @@ describe('cross-platform file download', () => {
       expect(this.isConnected).toBeTrue();
       expect(this.download).toBe('report.pdf');
     });
+    spyOn(Blob.prototype, 'arrayBuffer').and.returnValue(Promise.resolve(new Uint8Array([112,100,102]).buffer));
     void saveDownloadedFile(new Blob(['pdf']), 'report.pdf');
+    tick();
     expect(click).toHaveBeenCalled();
     expect(write).not.toHaveBeenCalled();
     tick(1);
@@ -68,6 +70,14 @@ describe('cross-platform file download', () => {
     const report = jasmine.createSpy();
     expect(await downloadFile(new Blob(['pdf']), 'report.pdf', report)).toBeFalse();
     expect(report).not.toHaveBeenCalled();
+  });
+
+  it('exports a misnamed JPEG using its true format without changing bytes', async () => {
+    spyOn(fileDownloadIO, 'native').and.returnValue(true);
+    const write = spyOn(fileDownloadIO, 'write').and.resolveTo({uri:'file:///cache/scan.jpg'});
+    spyOn(fileDownloadIO, 'share').and.resolveTo({});
+    await saveDownloadedFile(new Blob([new Uint8Array([255,216,255,1])], {type:'application/pdf'}), 'scan.pdf');
+    expect(write).toHaveBeenCalledWith(jasmine.objectContaining({path:jasmine.stringMatching(/scan\.jpg$/), data:btoa(String.fromCharCode(255,216,255,1))}));
   });
 
   it('rejects empty files and neutralizes path separators', async () => {

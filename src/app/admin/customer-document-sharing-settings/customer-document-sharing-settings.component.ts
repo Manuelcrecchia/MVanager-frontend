@@ -11,7 +11,7 @@ interface SharingSettings {shareAll?:boolean;folders:string[];customizations?:{c
 @Component({selector:'app-customer-document-sharing-settings',standalone:true,imports:[CommonModule,FormsModule],
   template:`<div class="mv-page sharing-settings-page">
     <header class="mv-entity-toolbar"><div class="mv-entity-toolbar__title"><h1>Impostazioni documenti condivisi</h1></div>
-      <div class="mv-entity-toolbar__controls"><button type="button" class="mv-toolbar-back" (click)="back()">← Torna indietro</button></div></header>
+      <div class="mv-entity-toolbar__controls"><button type="button" class="mv-toolbar-back mv-back-button" (click)="back()"><span class="mv-back-button__icon" aria-hidden="true">←</span> <span>Torna indietro</span></button></div></header>
     <p *ngIf="error" class="alert alert-danger" role="alert">{{error}}</p><p *ngIf="notice" class="alert alert-success" role="status">{{notice}}</p>
     <section class="mv-card sharing-settings-card" aria-label="Condivisione predefinita documenti clienti">
       <h2>Regole predefinite dell’azienda</h2>

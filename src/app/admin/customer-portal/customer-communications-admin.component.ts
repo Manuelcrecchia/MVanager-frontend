@@ -7,7 +7,7 @@ import {firstValueFrom} from 'rxjs';
 import {operationId} from '../../offline/offline-codec';
 import {GlobalService} from '../../service/global.service';
 @Component({selector:'app-customer-communications-admin',standalone:true,imports:[CommonModule,FormsModule],template:`
-  <div class="mv-page"><header class="mv-entity-toolbar"><div class="mv-entity-toolbar__title"><h1>Comunicazioni clienti</h1></div><button class="mv-toolbar-back" type="button" (click)="back()">← Torna indietro</button></header>
+  <div class="mv-page"><header class="mv-entity-toolbar"><div class="mv-entity-toolbar__title"><h1>Comunicazioni clienti</h1></div><button class="mv-toolbar-back mv-back-button" type="button" (click)="back()"><span class="mv-back-button__icon" aria-hidden="true">←</span> <span>Torna indietro</span></button></header>
   <p *ngIf="error" class="alert alert-danger" role="alert">{{error}}</p><p *ngIf="notice" class="alert alert-success" role="status">{{notice}}</p>
   <section *ngIf="canSend" class="mv-card communication-form"><h2>Nuova comunicazione</h2>
     <form (ngSubmit)="send()"><label>Destinatari<select class="form-select" name="selection" [(ngModel)]="selection" [disabled]="busy"><option value="selected">Clienti selezionati</option><option value="all">Tutti i clienti attivi</option><option value="type">Tutti i clienti di un tipo</option></select></label>

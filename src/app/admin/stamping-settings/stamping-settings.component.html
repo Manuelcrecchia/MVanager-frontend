@@ -1,4 +1,4 @@
-<div class="standard-management-page"><header class="mv-entity-toolbar"><div class="mv-entity-toolbar__title"><h1>Impostazioni tag e posizione</h1></div><div class="mv-entity-toolbar__controls"><button type="button" class="btn mv-toolbar-back" (click)="back()">← Torna indietro</button></div></header><div class="container">
+<div class="standard-management-page"><header class="mv-entity-toolbar"><div class="mv-entity-toolbar__title"><h1>Impostazioni tag e posizione</h1></div><div class="mv-entity-toolbar__controls"><button type="button" class="mv-toolbar-back mv-back-button" (click)="back()"><span class="mv-back-button__icon" aria-hidden="true">←</span> <span>Torna indietro</span></button></div></header><div class="container">
   <p *ngIf="loading" role="status">Caricamento impostazioni…</p>
   <div class="alert alert-danger" *ngIf="settingsError" role="alert">{{ settingsError }}</div>
   <button type="button" class="btn btn-outline-primary" *ngIf="!loading && !stampingConfig.mode" (click)="load()">Riprova caricamento</button>

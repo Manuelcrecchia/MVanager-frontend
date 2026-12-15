@@ -8,6 +8,43 @@ describe('CreateShiftComponent', async () => {
     expect(CreateShiftComponent).toBeTruthy();
   });
 
+  function multipleCaptainsComponent(): any {
+    const component: any = createComponent();
+    component.selectedDate = new Date(2026, 11, 12);
+    component.appointments = [{id:'a',title:'Pulizia Magazzino',startDate:new Date(2026,11,12,8),duration:60},{id:'b',title:'Lavaggio vetri',duration:60}];
+    component.employeeList = [{id:10,nome:'Anna',cognome:'Rossi'},{id:11,nome:'Luca',cognome:'Bianchi'}];
+    component.assignedShifts = {a:[10,11],b:[10,11]};
+    component.assignedCapisquadra = {a:[10,11],b:[10,11]};
+    component.http = {post:jasmine.createSpy('post').and.returnValue({subscribe:()=>{}})};
+    return component;
+  }
+  it('identifies all affected jobs and captains and cancellation submits nothing',async()=>{
+    const component = multipleCaptainsComponent();
+    component.appDialog.confirm.and.resolveTo(false);
+    await component.finalSave();
+    const [message,title,options]=component.appDialog.confirm.calls.mostRecent().args;
+    for(const text of ['Pulizia Magazzino','Lavaggio vetri','Anna Rossi','Luca Bianchi','12/12/2026','08:00'])expect(message).toContain(text);
+    expect(title).toBe('Più capisquadra selezionati');expect(options.confirmLabel).toBe('Procedi e salva');
+    expect(component.http.post).not.toHaveBeenCalled();expect(component.isSaving).toBeFalse();
+    expect(component.assignedCapisquadra.a).toEqual([10,11]);
+  });
+  it('accepts multiple captains after confirmation including force save',async()=>{
+    const component=multipleCaptainsComponent();await component.finalSave(true);
+    expect(component.appDialog.confirm).toHaveBeenCalledTimes(1);
+    expect(component.http.post.calls.mostRecent().args[1].shifts[0].capisquadra).toEqual([10,11]);
+  });
+  it('does not warn for duplicate IDs or captains who are not assigned',async()=>{
+    const component=multipleCaptainsComponent();component.assignedCapisquadra={a:[10,10,99],b:[]};await component.finalSave();
+    expect(component.appDialog.confirm).not.toHaveBeenCalled();expect(component.http.post).toHaveBeenCalled();
+  });
+  it('offers one dialog for repeated clicks and rejects edits made while confirming',async()=>{
+    const component=multipleCaptainsComponent();let resolve:any;
+    component.appDialog.confirm.and.returnValue(new Promise<boolean>(r=>resolve=r));
+    const save=component.finalSave();await component.finalSave();expect(component.appDialog.confirm).toHaveBeenCalledTimes(1);
+    component.assignedCapisquadra.a=[10];resolve(true);await save;
+    expect(component.http.post).not.toHaveBeenCalled();expect(component.saveStatus).toContain('cambiati');
+  });
+
   function createComponent(): CreateShiftComponent {
     const component = new CreateShiftComponent(
       {} as any,

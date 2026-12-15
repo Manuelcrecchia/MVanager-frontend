@@ -2,7 +2,7 @@
   <header class="invoice-toolbar mv-entity-toolbar">
     <div class="invoice-title-group mv-entity-toolbar__title">
       <h1>{{ viewTitle }}</h1>
-      <button type="button" class="btn mv-toolbar-back mv-mobile-home-back" *ngIf="pageMode === 'list'" (click)="back()"><i class="fas fa-arrow-left"></i> Torna indietro</button>
+      <button type="button" class="mv-mobile-home-back mv-toolbar-back mv-back-button" *ngIf="pageMode === 'list'" (click)="back()"><span class="mv-back-button__icon" aria-hidden="true">←</span> <span>Torna indietro</span></button>
       <button type="button" class="primary-btn mv-toolbar-primary" *ngIf="activeView === 'invoices' && pageMode === 'list'" (click)="newInvoice()" [disabled]="!canManage"><i class="fas fa-plus"></i> Nuova</button>
       <button type="button" class="primary-btn mv-toolbar-primary" *ngIf="activeView === 'ddt' && pageMode === 'list'" (click)="newDdt()" [disabled]="!canManage"><i class="fas fa-plus"></i> Nuovo</button>
       <button type="button" class="primary-btn mv-toolbar-primary" *ngIf="activeView === 'suppliers' && pageMode === 'list'" (click)="newSupplier()" [disabled]="!canManage"><i class="fas fa-plus"></i> Nuovo</button>
@@ -32,7 +32,7 @@
       <button type="button" class="ghost-btn" (click)="loadEconomicSummary()">Aggiorna</button>
     </div>
     <div class="mv-entity-toolbar__controls" *ngIf="pageMode !== 'list' && (activeView === 'invoices' || activeView === 'ddt' || activeView === 'suppliers')">
-      <button type="button" class="back-btn" (click)="closeEntityPage()"><i class="fas fa-arrow-left"></i> Torna indietro</button>
+      <button type="button" class="mv-toolbar-back mv-back-button" (click)="closeEntityPage()"><span class="mv-back-button__icon" aria-hidden="true">←</span> <span>Torna indietro</span></button>
     </div>
   </header>
 

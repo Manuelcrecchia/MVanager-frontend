@@ -60,7 +60,7 @@
         </div>
       </div>
 
-      <div class="actions">
+      <div class="actions" *ngIf="!isExpired">
         <a class="btn btn-secondary" [href]="pdfUrl" target="_blank" rel="noreferrer">
           Apri il PDF
         </a>
@@ -89,7 +89,7 @@
           <ng-container *ngIf="withdrawal.canWithdraw">
             <h3>Recesso dal contratto</h3>
             <p>Puoi inviare una dichiarazione tramite questo link entro il {{withdrawal.expiresAtLabel}} (ora italiana). Restano disponibili le altre modalità indicate nel contratto.</p>
-            <button type="button" class="btn btn-secondary" *ngIf="!withdrawalOpen" (click)="openWithdrawal()">Voglio recedere dal contratto</button>
+            <button type="button" class="withdrawal-link" *ngIf="!withdrawalOpen" [attr.aria-expanded]="withdrawalOpen" (click)="openWithdrawal()">Voglio recedere dal contratto</button>
             <div *ngIf="withdrawalOpen">
               <label>Nome e cognome<input aria-label="Nome e cognome per il recesso" [(ngModel)]="withdrawalName" maxlength="200" [disabled]="withdrawing" /></label>
               <p>Dichiaro di recedere dal contratto relativo al preventivo {{withdrawal.quoteNumber}}, firmato il {{withdrawal.signedAtLabel}}.</p>
@@ -102,7 +102,11 @@
         </ng-template>
       </section>
 
-      <p class="notice" *ngIf="isPending && acceptance.withdrawalEnabled">Se il contratto è soggetto al diritto di ripensamento del consumatore, dopo la firma puoi usare questo stesso link e il pulsante “Voglio recedere dal contratto”. La pagina indicherà il termine e invierà una ricevuta alla casella verificata. Restano valide le altre modalità descritte nel preventivo.</p>
+      <p class="notice" *ngIf="isPending && acceptance.withdrawalEnabled">Se il contratto è soggetto al diritto di ripensamento del consumatore, dopo la firma puoi usare questo stesso link e il link “Voglio recedere dal contratto”. La pagina indicherà il termine e invierà una ricevuta alla casella verificata. Restano valide le altre modalità descritte nel preventivo.</p>
+
+      <p *ngIf="isPending && acceptance.withdrawalFormUrl">
+        <a class="withdrawal-link" [href]="acceptance.withdrawalFormUrl" target="_blank" rel="noopener noreferrer" download>Scarica il modulo di recesso</a>
+      </p>
 
       <form class="acceptance-form" *ngIf="isPending" (ngSubmit)="submitAcceptance()">
         <div class="notice">
@@ -242,7 +246,7 @@
       </div>
     </section>
 
-    <section class="card preview-card" *ngIf="pdfUrl">
+    <section class="card preview-card" *ngIf="pdfUrl && !isExpired">
       <div class="preview-head">
         <div>
           <h2>Anteprima PDF</h2>

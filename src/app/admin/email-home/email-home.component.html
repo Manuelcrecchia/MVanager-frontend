@@ -1,5 +1,5 @@
 <div class="email-management-page">
-  <header class="mv-entity-toolbar"><div class="mv-entity-toolbar__title"><h1>Email</h1><button type="button" class="btn mv-toolbar-back mv-mobile-home-back" (click)="back()">← Torna indietro</button><button class="btn mv-toolbar-primary" type="button" (click)="newEmail()" [disabled]="accounts.length === 0" *ngIf="canCompose"><i class="fas fa-pen"></i> Nuova email</button></div></header>
+  <header class="mv-entity-toolbar"><div class="mv-entity-toolbar__title"><h1>Email</h1><button type="button" class="mv-mobile-home-back mv-toolbar-back mv-back-button" (click)="back()"><span class="mv-back-button__icon" aria-hidden="true">←</span> <span>Torna indietro</span></button><button class="btn mv-toolbar-primary" type="button" (click)="newEmail()" [disabled]="accounts.length === 0" *ngIf="canCompose"><i class="fas fa-pen"></i> Nuova email</button></div></header>
 <div class="mail-shell" [class.detail-open]="detailOpen">
   <aside class="mail-sidebar">
     <div class="sidebar-section">
@@ -126,15 +126,12 @@
 
   <section class="mail-detail">
     <button
-      class="mobile-detail-back"
+      class="mobile-detail-back mv-toolbar-back mv-back-button"
       type="button"
       (click)="closeDetail()"
       title="Torna alla lista"
       *ngIf="detailOpen"
-    >
-      <i class="fas fa-chevron-left"></i>
-      <span>Indietro</span>
-    </button>
+    ><span class="mv-back-button__icon" aria-hidden="true">←</span> <span>Torna indietro</span></button>
 
     <form class="compose-panel compose-panel-inline" *ngIf="composeOpen" (ngSubmit)="send()">
       <header>

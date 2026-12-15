@@ -1,3 +1,4 @@
+import { documentFileFormat } from '../../shared/document-file-format';
 import { DocumentUploadSelection, documentSelection } from '../../shared/document-upload-selection';
 import { uploadDocumentBatch, documentUploadSummary } from '../../shared/document-upload-batch';
 import { DocumentExplorerEntry, DocumentExplorerAction, CustomerDocumentVisibility, DocumentFolder, documentFolderEntry } from '../../shared/document-explorer/document-explorer.component';
@@ -60,6 +61,7 @@ export class DocumentManagerComponent implements OnInit, OnDestroy {
   wordError = '';
   imageBase64: string = '';
   fileBlob: Blob | null = null;
+  fileFormatNotice = '';
   private routeParamsSubscription?: Subscription;
   private routeQuerySubscription?: Subscription;
   private pendingFolderTarget = '';
@@ -596,6 +598,7 @@ export class DocumentManagerComponent implements OnInit, OnDestroy {
     this.pdfBase64 = '';
     this.imageBase64 = '';
     this.fileBlob = null;
+    this.fileFormatNotice = '';
     this.wordError = '';
     this.currentFilename = '';
     this.fileType = 'other';
@@ -757,8 +760,12 @@ export class DocumentManagerComponent implements OnInit, OnDestroy {
         responseType: 'blob',
       })
       .subscribe({
-        next: (blob) => {
+        next: async (blob) => {
+          const format = await documentFileFormat(blob, this.displayFileName(fileOrName) || filename);
           if (this.destroyed || request !== this.previewRequest) return;
+          blob = format.blob;
+          this.fileFormatNotice = format.notice;
+          this.fileType = this.fileType === 'signed' ? 'signed' : format.mime === 'application/pdf' ? 'pdf' : format.mime.startsWith('image/') ? 'image' : this.fileType;
           this.fileBlob = blob;
 
           if (this.fileType === 'pdf') {
@@ -833,9 +840,10 @@ export class DocumentManagerComponent implements OnInit, OnDestroy {
         responseType: 'blob',
       })
       .subscribe({
-        next: (blob) => {
+        next: async (blob) => {
+          blob = (await documentFileFormat(blob, this.displayFileName(fileOrName))).blob;
           const printableBlob =
-            type === 'pdf'
+            type === 'pdf' && !blob.type.startsWith('image/')
               ? new Blob([blob], { type: 'application/pdf' })
               : type === 'image'
                 ? new Blob([blob], { type: blob.type || 'image/png' })

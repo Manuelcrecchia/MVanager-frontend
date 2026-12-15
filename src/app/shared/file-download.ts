@@ -1,3 +1,4 @@
+import { documentFileFormat } from './document-file-format';
 import { Capacitor } from '@capacitor/core';
 import { Directory, Filesystem } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
@@ -41,7 +42,9 @@ let sequence = 0;
  */
 export async function saveDownloadedFile(blob: Blob, name: string): Promise<void> {
   if (!blob.size) throw new Error('Il file ricevuto è vuoto. Riprova a generarlo.');
-  const filename = safeDownloadName(name);
+  const format = await documentFileFormat(blob, name);
+  blob = format.blob;
+  const filename = safeDownloadName(format.name);
   if (fileDownloadIO.native()) {
     const written = await fileDownloadIO.write({
       path: `mvanager-downloads/${Date.now()}-${++sequence}/${filename}`,

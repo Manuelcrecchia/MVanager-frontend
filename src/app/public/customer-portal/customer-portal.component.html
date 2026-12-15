@@ -42,7 +42,7 @@
           <app-customer-communications *ngIf="selectedSection.id==='communications'&&communicationsEnabled" [api]="api" [tenant]="tenant" [token]="token" (sessionExpired)="documentSessionExpired()" (changed)="refreshSummary()" />
           <app-customer-tickets *ngIf="selectedSection.id==='tickets'&&ticketsEnabled" [api]="api" [tenant]="tenant" [token]="token" [initialTicket]="initialTicket" (sessionExpired)="documentSessionExpired()" (changed)="refreshSummary()" />
         </ng-template>
-        <button type="button" class="btn btn-outline-secondary mobile-back" (click)="showHome()">Torna alla home</button>
+        <button type="button" class="mobile-back mv-toolbar-back mv-back-button" (click)="showHome()"><span class="mv-back-button__icon" aria-hidden="true">←</span> <span>Torna alla home</span></button>
       </section>
     </ng-template>
     <ng-template #mobileSections>
@@ -97,7 +97,7 @@
           <input class="form-control" id="customer-username" name="username" [(ngModel)]="username" autocomplete="username" required maxlength="255" [disabled]="busy" aria-describedby="customer-username-hint">
           <small id="customer-username-hint">Inserisci il numero cliente completo riportato nell’email, incluso l’anno.</small>
           <label class="form-label" for="customer-password">Password</label>
-          <input class="form-control" id="customer-password" name="password" [(ngModel)]="password" type="password" autocomplete="current-password" required [disabled]="busy">
+          <div class="mv-password-field"><input #visiblePassword1 class="form-control" id="customer-password" name="password" [(ngModel)]="password" type="password" autocomplete="current-password" required [disabled]="busy"><app-password-toggle [input]="visiblePassword1"></app-password-toggle></div>
           <button class="btn btn-login primary" type="submit" [disabled]="busy || loginForm.invalid">{{ busy ? 'Accesso in corso…' : 'Accedi' }}</button>
           <p class="help">Hai dimenticato la password? Contatta la tua azienda di riferimento per ricevere nuove credenziali.</p>
         </form>
@@ -120,12 +120,12 @@
 <ng-template #passwordFields>
   <form class="login-card" (ngSubmit)="changePassword()" #passwordForm="ngForm">
     <label class="form-label" for="current-password">Password attuale</label>
-    <input class="form-control" id="current-password" name="currentPassword" type="password" [(ngModel)]="currentPassword" autocomplete="current-password" required [disabled]="busy">
+    <div class="mv-password-field"><input #visiblePassword2 class="form-control" id="current-password" name="currentPassword" type="password" [(ngModel)]="currentPassword" autocomplete="current-password" required [disabled]="busy"><app-password-toggle [input]="visiblePassword2"></app-password-toggle></div>
     <label class="form-label" for="new-password">Nuova password</label>
-    <input class="form-control" id="new-password" name="newPassword" type="password" [(ngModel)]="newPassword" autocomplete="new-password" minlength="8" required [disabled]="busy" aria-describedby="password-hint">
+    <div class="mv-password-field"><input #visiblePassword3 class="form-control" id="new-password" name="newPassword" type="password" [(ngModel)]="newPassword" autocomplete="new-password" minlength="8" required [disabled]="busy" aria-describedby="password-hint"><app-password-toggle [input]="visiblePassword3"></app-password-toggle></div>
     <small id="password-hint">Almeno 8 caratteri. Scegli una password che non usi altrove.</small>
     <label class="form-label" for="confirm-password">Conferma nuova password</label>
-    <input class="form-control" id="confirm-password" name="confirmPassword" type="password" [(ngModel)]="confirmPassword" autocomplete="new-password" required [disabled]="busy">
+    <div class="mv-password-field"><input #visiblePassword4 class="form-control" id="confirm-password" name="confirmPassword" type="password" [(ngModel)]="confirmPassword" autocomplete="new-password" required [disabled]="busy"><app-password-toggle [input]="visiblePassword4"></app-password-toggle></div>
     <button class="btn btn-login primary" type="submit" [disabled]="busy || passwordForm.invalid">{{ busy ? 'Salvataggio…' : 'Salva password' }}</button>
     <button class="btn btn-outline-secondary" type="button" *ngIf="session && !session.passwordChangeRequired" (click)="cancelPasswordChange()" [disabled]="busy">Annulla</button>
   </form>

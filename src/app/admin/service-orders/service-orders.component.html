@@ -2,7 +2,7 @@
   <header class="mv-entity-toolbar">
     <div class="mv-entity-toolbar__title">
       <h1>Ordini di servizio</h1>
-      <button type="button" class="btn mv-toolbar-back mv-mobile-home-back" (click)="goBack()">← Torna indietro</button>
+      <button type="button" class="mv-mobile-home-back mv-toolbar-back mv-back-button" (click)="goBack()"><span class="mv-back-button__icon" aria-hidden="true">←</span> <span>Torna indietro</span></button>
       <button class="btn mv-toolbar-primary" type="button" (click)="addOrder()" *ngIf="global.hasPermission('SERVICE_ORDERS_MANAGE')">
         <i class="fas fa-plus" aria-hidden="true"></i> Nuovo
       </button>

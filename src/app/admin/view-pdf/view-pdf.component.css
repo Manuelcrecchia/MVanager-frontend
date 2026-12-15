@@ -50,9 +50,15 @@
   position: relative;
 }
 
-.pdf-shell--mobile{
-  overflow: auto;
+.pdf-shell.pdf-shell--mobile{
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   -webkit-overflow-scrolling: touch;
+}
+
+.pdf-shell--mobile > .pdf-toolbar{
+  flex: 0 0 auto;
 }
 
 /* viewer dentro */
@@ -70,7 +76,8 @@
 .mobile-pdf-viewer{
   display: block;
   width: 100%;
-  min-height: 100%;
+  flex: 1 1 0;
+  min-height: 0;
   background: var(--mv-surface);
   touch-action: pan-x pan-y;
   transition: none;

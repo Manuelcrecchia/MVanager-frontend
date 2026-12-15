@@ -1,6 +1,6 @@
 <div class="deadlines-page">
   <header class="topbar mv-entity-toolbar">
-    <div class="mv-entity-toolbar__title"><h1>{{ pageTitle }}</h1><button type="button" class="btn mv-toolbar-back mv-mobile-home-back" (click)="back()">← Torna indietro</button></div>
+    <div class="mv-entity-toolbar__title"><h1>{{ pageTitle }}</h1><button type="button" class="mv-mobile-home-back mv-toolbar-back mv-back-button" (click)="back()"><span class="mv-back-button__icon" aria-hidden="true">←</span> <span>Torna indietro</span></button></div>
     <div class="topbar-actions mv-entity-toolbar__controls">
       <label class="deadline-month-picker desktop-secondary-operation">
         <span>Mese riepilogo</span>
@@ -551,7 +551,7 @@
   <section class="card glass mt-3 detail-card" *ngIf="!loading && !entitiesLoading && selectedGroupView as currentGroup">
     <div class="entity-head">
       <div>
-        <button type="button" class="detail-back" appReliableTap (reliableTap)="closeGroup()">← Elenco {{ detailListLabel }}</button>
+        <button type="button" class="detail-back mv-toolbar-back mv-back-button" appReliableTap (reliableTap)="closeGroup()"><span class="mv-back-button__icon" aria-hidden="true">←</span> <span>Elenco {{ detailListLabel }}</span></button>
         <div class="entity-title-row mt-2">
           <h3 class="entity-title">{{ currentGroup.label }}</h3>
           <span

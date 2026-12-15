@@ -1,3 +1,4 @@
+import {documentFileFormat} from '../../shared/document-file-format';
 import {CommonModule} from '@angular/common';
 import {Component,Input,Output,EventEmitter,OnChanges,OnDestroy} from '@angular/core';
 import {HttpBackend,HttpClient,HttpHeaders} from '@angular/common/http';
@@ -14,6 +15,7 @@ interface SharedDocument {path:string;name:string;kind:'file'|'folder';size?:num
       [writable]="false" [allowDelete]="false" [allowPrint]="false" [loading]="loading" (navigate)="load($event)" (action)="onAction($event)" />
     <section *ngIf="preview" class="document-preview" aria-label="Anteprima documento">
       <div class="preview-actions"><strong>{{preview.name}}</strong><button type="button" class="btn btn-outline-secondary" (click)="closePreview()">Chiudi anteprima</button></div>
+      <p *ngIf="preview.notice" role="status">{{preview.notice}}</p>
       <ngx-extended-pdf-viewer *ngIf="preview.pdf" [src]="preview.url" height="75vh" [showOpenFileButton]="false" [showPrintButton]="false" [showDownloadButton]="false" [showSecondaryToolbarButton]="false" />
       <img *ngIf="!preview.pdf" [src]="preview.url" [alt]="preview.name">
     </section>`,
@@ -23,7 +25,7 @@ export class CustomerDocumentsComponent implements OnChanges,OnDestroy {
   @Input() api='';@Input() tenant='';@Input() token='';
   @Output() sessionExpired=new EventEmitter<void>();
   entries:DocumentExplorerEntry[]=[];path='';loading=false;opening=false;error='';
-  preview:{name:string;url:string;pdf:boolean}|null=null;
+  preview:{name:string;url:string;pdf:boolean;notice:string}|null=null;
   private generation=0;private fileGeneration=0;private http:HttpClient;
   constructor(backend:HttpBackend){this.http=new HttpClient(backend);}
   private headers(){return new HttpHeaders({'X-Tenant-Id':this.tenant,Authorization:'Bearer '+this.token});}
@@ -45,12 +47,13 @@ export class CustomerDocumentsComponent implements OnChanges,OnDestroy {
     if(file.kind!=='file'||!['open','download'].includes(action.type))return;
     const generation=++this.fileGeneration;this.opening=true;this.error='';
     try{
-      const blob=await firstValueFrom(this.http.get(this.api+'documents/file',{headers:this.headers(),params:{path:file.path,download:action.type==='download'?'1':'0'},responseType:'blob'}));
+      let blob=await firstValueFrom(this.http.get(this.api+'documents/file',{headers:this.headers(),params:{path:file.path,download:action.type==='download'?'1':'0'},responseType:'blob'}));
+      const format=await documentFileFormat(blob,file.name);blob=format.blob;
       if(generation!==this.fileGeneration)return;
       const pdf=blob.type==='application/pdf',image=/^image\/(png|jpeg|gif|webp)$/.test(blob.type);
       if(action.type==='download'||!pdf&&!image){await downloadFile(blob,file.name,message=>this.error=message);return;}
       this.closePreview();const url=URL.createObjectURL(blob);
-      this.preview={name:file.name,url,pdf};
+      this.preview={name:file.name,url,pdf,notice:format.notice};
     }catch(e:any){if(generation===this.fileGeneration)await this.showError(e,'Impossibile aprire il documento. Aggiorna l’elenco e riprova.');}
     finally{this.opening=false;}
   }

@@ -1,7 +1,7 @@
 <div class="cw-page standard-management-page">
   <header class="cw-toolbar mv-entity-toolbar">
     <div><small>MODULO SEPARATO</small><h1>Magazzino clienti</h1></div>
-    <button class="btn btn-outline-secondary" type="button" (click)="back()"><i class="fas fa-arrow-left"></i> Indietro</button>
+    <button class="mv-toolbar-back mv-back-button" type="button" (click)="back()"><span class="mv-back-button__icon" aria-hidden="true">←</span> <span>Torna indietro</span></button>
   </header>
 
   <div class="alert alert-danger" *ngIf="error">{{ error }}</div>
@@ -77,7 +77,7 @@
     </section>
 
     <section class="cw-card cw-inventory" *ngIf="activeSection === 'inventory' && selectedGroup && !selectedItem">
-      <button class="cw-text-button" type="button" (click)="closeGroup()"><i class="fas fa-arrow-left" aria-hidden="true"></i> {{ groupBackLabel }}</button>
+      <button class="mv-toolbar-back mv-back-button" type="button" (click)="closeGroup()"><span class="mv-back-button__icon" aria-hidden="true">←</span> <span>{{ groupBackLabel }}</span></button>
       <div class="cw-section-heading"><div><small>{{ groupLabel }} #{{ selectedGroup.id }}</small><h2>{{ selectedGroup.name }}</h2><p class="cw-muted">Elementi del raggruppamento. Apri un elemento per consultare i suoi pezzi, le foto e lo storico.</p></div></div>
       <div class="cw-inventory-filters">
         <input class="form-control" type="search" [(ngModel)]="inventorySearch" aria-label="Cerca elemento" placeholder="Cerca elemento" />
@@ -96,7 +96,7 @@
 
     <ng-container *ngIf="activeSection === 'inventory'">
       <section class="cw-card cw-item-detail" *ngIf="selectedItem as item">
-        <button class="cw-text-button" type="button" (click)="closeItem()"><i class="fas fa-arrow-left" aria-hidden="true"></i> Elementi · {{ selectedGroup?.name }}</button>
+        <button class="mv-toolbar-back mv-back-button" type="button" (click)="closeItem()"><span class="mv-back-button__icon" aria-hidden="true">←</span> <span>Elementi · {{ selectedGroup?.name }}</span></button>
         <header class="cw-item-heading"><div><small>{{ groupFor(item)?.name }} · Elemento #{{ item.id }}</small><h2>{{ item.name }}</h2><p class="cw-muted">{{ activePieceCount(item) }} {{ activePieceCount(item) === 1 ? 'pezzo' : 'pezzi' }} · {{ loadedPieceCount(item) }} {{ loadedPieceCount(item) === 1 ? 'caricato' : 'caricati' }}<span *ngIf="item.deletedAt"> · Elemento eliminato</span></p></div><button class="btn btn-outline-secondary" type="button" (click)="openHistory(item)">Storico elemento</button></header>
         <nav class="cw-tabs cw-item-tabs" aria-label="Dettagli elemento">
           <button type="button" [class.active]="itemSection === 'pieces'" [attr.aria-pressed]="itemSection === 'pieces'" (click)="itemSection = 'pieces'">Pezzi</button>

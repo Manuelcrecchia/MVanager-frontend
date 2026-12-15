@@ -21,20 +21,30 @@ export class AuthInterceptorService implements HttpInterceptor {
 
   intercept(req: HttpRequest<any>, next: HttpHandler): Observable<HttpEvent<any>> {
     const token = this.globalService.token;
-    let headers = req.headers
-      .set('X-Tenant-Id', this.tenantService.tenant)
-      .set('X-MV-Realtime-Client', getRealtimeClientId());
-    if (token) {
+    const publicQuoteLink = this.isPublicQuoteLink(req.url);
+    let headers = req.headers;
+    if (publicQuoteLink) {
+      // Bearer links belong to the company in the invitation, independently of
+      // any administrator/employee session previously used in this browser.
+      headers = headers.delete('Authorization').delete('X-Tenant-Id');
+      const tenant = new URL(req.urlWithParams, 'http://localhost').searchParams.get('tenant')?.trim().toLowerCase();
+      if (tenant && /^[a-z0-9][a-z0-9_-]{1,79}$/.test(tenant)) headers = headers.set('X-Tenant-Id', tenant);
+    } else {
+      headers = headers.set('X-Tenant-Id', this.tenantService.tenant)
+        .set('X-MV-Realtime-Client', getRealtimeClientId());
+    }
+    if (token && !publicQuoteLink) {
       headers = headers.set('Authorization', `Bearer ${token}`);
     }
     const cloned = req.clone({ headers });
 
-    return this.offline.intercept(cloned, request => next.handle(request)).pipe(
+    const response = publicQuoteLink ? next.handle(cloned) : this.offline.intercept(cloned, request => next.handle(request));
+    return response.pipe(
       tap(event => {if (event instanceof HttpResponse) this.globalService.observeEntityNumbers(event.body);}),
       catchError((err: HttpErrorResponse) => {
         if (err.error?.code === 'OFFLINE_PENDING') return throwError(() => err);
         // Login/recovery screens own their errors; a failed login is not an expired session.
-        if (this.isPublicAuthRequest(cloned.url)) return throwError(() => err);
+        if (publicQuoteLink || this.isPublicAuthRequest(cloned.url)) return throwError(() => err);
         if (err.status === 401) {
           this.popup.showHttpError(err, 'Sessione scaduta. Effettua di nuovo il login.', 'Sessione scaduta');
           this.globalService.logout();
@@ -56,6 +66,11 @@ export class AuthInterceptorService implements HttpInterceptor {
         return throwError(() => err);
       })
     );
+  }
+
+  private isPublicQuoteLink(url: string): boolean {
+    const path = new URL(url, 'http://localhost').pathname;
+    return /(?:^|\/)quotes\/accept\/[a-f0-9]{32,64}(?:\/(?:details|pdf|requestOtp|verifyOtp|confirmJson|confirm|withdraw))?\/?$/i.test(path);
   }
 
   private shouldShowGlobalHttpError(req: HttpRequest<any>, err: HttpErrorResponse): boolean {

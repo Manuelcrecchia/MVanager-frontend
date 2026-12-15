@@ -2,6 +2,7 @@ import type { StoredBody } from './offline-codec';
 
 // Explicit reads: several legacy APIs use POST for queries.
 export function isOfflineRead(method: string, path: string): boolean {
+  if (path.includes('/daily-hours') || path.includes('/leave-balances')) return false;
   if (/^\/customers\/[^/]+\/work-alerts(?:\/|$)/.test(path) && method === 'GET') return false; // Reading status must come from the server.
   if (path.includes('/customer-email-approvals')) return false;
   if (/\/(login|accept|public|email|auth|offline|users|settings|devices)(\/|$)/i.test(path)) return false;
@@ -9,6 +10,7 @@ export function isOfflineRead(method: string, path: string): boolean {
   return method === 'GET' || (method === 'POST' && /\/(get[^/]*|list|folders|byDate|search|download[^/]*|preview|export[^/]*|pdf|document|generatePdf|status-report|duplicate-check|candidate-duplicate-check|validate)$/i.test(path));
 }
 export function isProtectedWrite(method: string, path: string): boolean {
+  if (path.includes('/daily-hours') || path.includes('/leave-balances')) return false; // Balances and dated corrections require an online confirmation.
   if (path.includes('/customer-email-approvals')) return false;
   if (!['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) return false;
   // OTPs, passwords, payments, messages and the existing warehouse outbox have

@@ -608,3 +608,7 @@ td input {
 @media (max-width: 700px) {
   .mapped-field-row.mapped-field-row-grouped > * { flex-basis: 100%; }
 }
+
+/* Shared password visibility control: leave room for its 44px touch target. */
+.mv-password-field { position: relative; display: block; width: 100%; min-width: 0; }
+.mv-password-field > input { width: 100% !important; min-width: 0; padding-inline-end: 56px !important; margin-block: 0 !important; box-sizing: border-box; }

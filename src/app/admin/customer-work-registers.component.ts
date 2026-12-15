@@ -7,7 +7,7 @@ import {ActivatedRoute,RouterLink} from '@angular/router';
 import {GlobalService} from '../service/global.service';
 @Component({selector:'app-customer-work-registers',standalone:true,imports:[CommonModule,FormsModule,RouterLink],
   template:`<section class="mv-page-container">
-    <header class="mv-entity-toolbar"><h1>Registri del lavoro</h1><a routerLink="/homeAdmin/listCustomer">← Torna ai clienti</a></header>
+    <header class="mv-entity-toolbar"><h1>Registri del lavoro</h1><a routerLink="/homeAdmin/listCustomer" class="mv-toolbar-back mv-back-button"><span class="mv-back-button__icon" aria-hidden="true">←</span> <span>Torna ai clienti</span></a></header>
     <section class="mv-card request-card" *ngIf="canRequest()"><h2>Richiedi compilazione</h2>
       <p>Assegna il registro a un dipendente anche senza una timbratura di uscita. Verranno usate le domande configurate per questo cliente.</p>
       <form (ngSubmit)="request()"><fieldset [disabled]="sending">

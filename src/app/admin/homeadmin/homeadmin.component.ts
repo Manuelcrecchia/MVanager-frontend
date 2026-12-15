@@ -162,6 +162,7 @@ export class HomeAdminComponent implements OnInit, OnDestroy {
     'quoteSettings',
     'quotesHome',
     'riepilogo-ore-clienti',
+    'leave-balances',
     'riepilogo-presenze-editabile',
     'schedaCliente',
     'schedaDipendente',
@@ -1065,6 +1066,7 @@ export class HomeAdminComponent implements OnInit, OnDestroy {
             badgeCount: () => this.candidatiNonCompletati + this.noteUnread.typeTotal('candidate'),
 
           },
+          {label:'Residui ferie e permessi',icon:'fas fa-hourglass-half',permission:'LEAVE_BALANCES_VIEW',feature:'leaveBalances',action:()=>this.navigateInHome('leave-balances'),desktopPath:'leave-balances'},
           {
             label: 'Gestione permessi',
             icon: 'fas fa-clipboard-check',
@@ -1514,7 +1516,7 @@ export class HomeAdminComponent implements OnInit, OnDestroy {
     const categoryOrder = ['commerciale', 'personale', 'billing', 'accounting', 'customerWarehouse', 'internalWarehouse', 'operativo'];
     const buttonOrder: Record<string, string[]> = {
       commerciale: ['quotesHome', 'listCustomer', 'service-orders', 'riepilogo-ore-clienti'],
-      personale: ['gestioneemployees', 'gestionepermessi', 'shifts', 'timbratureHome', 'riepilogo-presenze-editabile', 'candidates', 'employee-contracts'],
+      personale: ['leave-balances', 'gestioneemployees', 'gestionepermessi', 'shifts', 'timbratureHome', 'riepilogo-presenze-editabile', 'candidates', 'employee-contracts'],
       customerWarehouse: ['customer-warehouse'],
       internalWarehouse: ['list', 'in', 'out', 'requests', 'material-orders', 'orders', 'products', 'movements', 'tools'],
       operativo: ['customer-deadlines', 'customer-asset-deadlines', 'employee-deadlines', 'vehicle-deadlines', 'equipment-deadlines', 'internal-deadlines'],

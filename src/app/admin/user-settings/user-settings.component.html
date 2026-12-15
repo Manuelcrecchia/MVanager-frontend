@@ -2,9 +2,7 @@
   <header class="mv-entity-toolbar">
     <div class="mv-entity-toolbar__title">
       <h1 #pageHeading tabindex="-1">{{ pageTitle }}</h1>
-      <button *ngIf="!editorMode" class="btn mv-toolbar-back mv-mobile-home-back" type="button" (click)="back()">
-        ← Torna indietro
-      </button>
+      <button *ngIf="!editorMode" class="mv-mobile-home-back mv-toolbar-back mv-back-button" type="button" (click)="back()"><span class="mv-back-button__icon" aria-hidden="true">←</span> <span>Torna indietro</span></button>
       <button *ngIf="!editorMode && hasCurrentPermission('ADMIN_CREATE')" class="btn mv-toolbar-primary" type="button" (click)="openNewAdmin()">
         <i class="fas fa-plus" aria-hidden="true"></i> Nuovo
       </button>
@@ -20,7 +18,7 @@
     </div>
     <ng-template #editorControls>
       <div class="mv-entity-toolbar__controls">
-        <button class="btn mv-toolbar-back" type="button" [disabled]="saving" (click)="closeEditor()">← Torna all’elenco</button>
+        <button class="mv-toolbar-back mv-back-button" type="button" [disabled]="saving" (click)="closeEditor()"><span class="mv-back-button__icon" aria-hidden="true">←</span> <span>Torna all’elenco</span></button>
       </div>
     </ng-template>
   </header>
@@ -177,7 +175,7 @@
             <button *ngIf="editorMode === 'edit'" class="btn btn-outline-secondary" type="button" [disabled]="saving || resettingPassword" (click)="regeneratePassword()">
               {{ resettingPassword ? 'Invio in corso…' : 'Rigenera e invia password' }}
             </button>
-            <button class="btn btn-light" type="button" [disabled]="saving" (click)="closeEditor()">Annulla</button>
+            <button class="btn-light mv-toolbar-back mv-back-button" type="button" [disabled]="saving" (click)="closeEditor()"><span class="mv-back-button__icon" aria-hidden="true">←</span> <span>Annulla</span></button>
             <button class="btn btn-primary" type="submit" [disabled]="saving || !!activeScopeKey">
               {{ saving ? 'Salvataggio…' : editorMode === 'new' ? 'Crea amministratore' : 'Salva modifiche' }}
             </button>

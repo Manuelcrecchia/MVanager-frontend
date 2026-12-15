@@ -2071,14 +2071,12 @@
           <div class="home-mobile-body">
             <div class="home-section-title" *ngIf="selectedHomeCategory">
               <button
-                class="home-category-back"
+                class="home-category-back mv-toolbar-back mv-back-button"
                 type="button"
                 (click)="clearHomeCategory()"
                 *ngIf="!isDesktopHome && visibleHomeCategories.length > 1 && selectedHomeCategoryId"
                 aria-label="Torna al menu principale"
-              >
-                &larr;
-              </button>
+              ><span class="mv-back-button__icon" aria-hidden="true">←</span> <span>Torna indietro</span></button>
               <div>
                 <span class="home-section-kicker">Sottomenu</span>
                 <h2>{{ selectedHomeCategory.label }}</h2>

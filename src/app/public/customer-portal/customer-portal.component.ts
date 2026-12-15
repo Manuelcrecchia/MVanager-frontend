@@ -1,3 +1,4 @@
+import { PasswordToggleComponent } from '../../shared/password-toggle.component';
 import { CommonModule } from '@angular/common';
 import { Component, HostListener, OnInit, OnDestroy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -14,7 +15,7 @@ interface CustomerSession { token?: string; numeroCliente: string; username?: st
 interface CustomerSection { id: string; icon: string; title: string; description: string; }
 
 @Component({
-  selector: 'app-customer-portal', standalone: true, imports: [CommonModule, FormsModule,CustomerDocumentsComponent,CustomerTicketsComponent,CustomerCommunicationsComponent],
+  selector: 'app-customer-portal', standalone: true, imports: [PasswordToggleComponent, CommonModule, FormsModule,CustomerDocumentsComponent,CustomerTicketsComponent,CustomerCommunicationsComponent],
   templateUrl: './customer-portal.component.html', styleUrls: ['../../shared/mv-auth-shell.css', './customer-portal.component.css'],
 })
 export class CustomerPortalComponent implements OnInit, OnDestroy {

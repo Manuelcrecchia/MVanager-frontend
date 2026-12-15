@@ -2,7 +2,7 @@
   <header class="mv-entity-toolbar">
     <div class="mv-entity-toolbar__title"><h1>Scheda cliente</h1></div>
     <div class="mv-entity-toolbar__controls">
-      <button type="button" class="btn mv-toolbar-back" (click)="back()">&larr; Torna indietro</button>
+      <button type="button" class="mv-toolbar-back mv-back-button" (click)="back()"><span class="mv-back-button__icon" aria-hidden="true">←</span> <span>Torna indietro</span></button>
     </div>
   </header>
   <div class="container">
@@ -32,7 +32,7 @@
       </h4>
 
       <div class="anonymized-state" *ngIf="isAnonymized">
-        <span class="badge bg-secondary">Anonimizzato</span>
+        <span class="badge bg-secondary">Dati della scheda rimossi</span>
         <p>I dati personali del cliente sono stati eliminati definitivamente.</p>
       </div>
 

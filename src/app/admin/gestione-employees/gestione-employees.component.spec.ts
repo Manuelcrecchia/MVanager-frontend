@@ -220,7 +220,7 @@ describe('GestioneEmployeesComponent', () => {
 
     const buttons: HTMLButtonElement[] = Array.from(fixture.nativeElement.querySelectorAll('.employee-actions button'));
     expect(buttons.map((button) => button.getAttribute('aria-label'))).toEqual([
-      'Riattiva dipendente', 'Pseudonimizza dipendente',
+      'Riattiva dipendente', 'Elimina fascicolo dipendente',
     ]);
     expect(fixture.nativeElement.querySelector('.employee-selector')).toBeNull();
   });
@@ -231,13 +231,13 @@ describe('GestioneEmployeesComponent', () => {
     component.toggleEmployeeOpen(archivedEmployee.id);
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('[aria-label="Riattiva dipendente"]')).toBeNull();
-    expect(fixture.nativeElement.querySelector('[aria-label="Pseudonimizza dipendente"]')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('[aria-label="Elimina fascicolo dipendente"]')).not.toBeNull();
 
     permissions.clear();
     permissions.add('EMPLOYEE_CREATE');
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('[aria-label="Riattiva dipendente"]')).not.toBeNull();
-    expect(fixture.nativeElement.querySelector('[aria-label="Pseudonimizza dipendente"]')).toBeNull();
+    expect(fixture.nativeElement.querySelector('[aria-label="Elimina fascicolo dipendente"]')).toBeNull();
   });
 
   it('shows the anonymized badge without reactivate or anonymize buttons', () => {
@@ -247,7 +247,7 @@ describe('GestioneEmployeesComponent', () => {
     component.toggleEmployeeOpen(archivedEmployee.id);
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.querySelector('.badge.bg-secondary').textContent).toContain('Pseudonimizzato');
+    expect(fixture.nativeElement.querySelector('.badge.bg-secondary').textContent).toContain('Dati della scheda rimossi');
     expect(fixture.nativeElement.querySelectorAll('.employee-actions button').length).toBe(0);
   });
 
@@ -289,7 +289,7 @@ describe('GestioneEmployeesComponent', () => {
       expect(dialog.show).toHaveBeenCalled();
       expect(component.isEmployeeBusy(archivedEmployee.id)).toBeFalse();
       if (operation.endpoint === 'pseudonymize') {
-        expect(dialog.confirm.calls.mostRecent().args[0]).toContain('non potrà più essere riattivato');
+        expect(dialog.confirm.calls.mostRecent().args[0]).toContain('intero fascicolo è scaduto');
       }
     });
 

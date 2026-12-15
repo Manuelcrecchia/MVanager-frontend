@@ -173,7 +173,8 @@ export class ViewPdfComponent implements OnInit, AfterViewInit, OnDestroy {
     );
     this.currentPdfZoom = next;
     if (!this.mobilePdfViewer) {
-      this.pdfZoom = next;
+      // ngx-extended uses percentages for numeric zoom; ng2 uses a factor.
+      this.pdfZoom = next * 100;
     }
   }
 
@@ -182,6 +183,7 @@ export class ViewPdfComponent implements OnInit, AfterViewInit, OnDestroy {
     if (!this.mobilePdfViewer) {
       this.pdfZoom = 'page-width';
     }
+    this.resetMobilePdfScroll();
   }
 
   get pdfZoomLabel(): string {
@@ -198,6 +200,15 @@ export class ViewPdfComponent implements OnInit, AfterViewInit, OnDestroy {
       this.mobilePdfPages || 1,
       Math.max(1, this.mobilePdfPage + direction),
     );
+    this.resetMobilePdfScroll();
+  }
+
+  private resetMobilePdfScroll(): void {
+    if (!this.mobileWebPdfViewer || !this.pdfShell) return;
+    // A pinch can scroll the outer shell as well as PDF.js. Leaving that
+    // offset behind can hide the next/fitted page beneath the sticky toolbar.
+    this.pdfShell.nativeElement.scrollTop = 0;
+    this.pdfShell.nativeElement.scrollLeft = 0;
   }
 
   async openNativePdf(): Promise<void> {

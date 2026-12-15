@@ -4,7 +4,7 @@
   <header class="mv-entity-toolbar employees-page-toolbar">
     <div class="mv-entity-toolbar__title">
       <h1>{{ employeeViewTitle }}</h1>
-      <button type="button" class="btn mv-toolbar-back mv-mobile-home-back" *ngIf="employeeView === 'directory'" (click)="back()">← Torna indietro</button>
+      <button type="button" class="mv-mobile-home-back mv-toolbar-back mv-back-button" *ngIf="employeeView === 'directory'" (click)="back()"><span class="mv-back-button__icon" aria-hidden="true">←</span> <span>Torna indietro</span></button>
       <button type="button" class="btn mv-toolbar-primary" *ngIf="employeeView === 'directory' && globalService.hasPermission('EMPLOYEE_CREATE')" (click)="openEmployeeSettings('new')"><i class="fas fa-plus"></i> Nuovo</button>
     </div>
     <div class="mv-entity-toolbar__controls" *ngIf="employeeView === 'directory'; else settingsToolbarControls">
@@ -15,7 +15,7 @@
     </div>
     <ng-template #settingsToolbarControls>
       <div class="mv-entity-toolbar__controls">
-        <button type="button" class="mv-toolbar-back" (click)="setEmployeeView('directory')">&larr; Torna indietro</button>
+        <button type="button" class="mv-toolbar-back mv-back-button" (click)="setEmployeeView('directory')"><span class="mv-back-button__icon" aria-hidden="true">←</span> <span>Torna indietro</span></button>
       </div>
     </ng-template>
   </header>
@@ -47,7 +47,7 @@
             <span class="employee-id">#{{ emp.id }}</span>
             <span class="employee-name">{{ emp.nome }} {{ emp.cognome }}</span>
             <span class="badge bg-warning text-dark" *ngIf="emp.active === false">Archiviato</span>
-            <span class="badge bg-secondary" *ngIf="emp.anonymizedAt">Pseudonimizzato</span>
+            <span class="badge bg-secondary" *ngIf="emp.anonymizedAt">Dati della scheda rimossi</span>
           </span>
         </span>
 
@@ -147,9 +147,9 @@
               class="btn btn-employee-action mv-record-action mv-record-action--danger action-with-tooltip"
               (click)="anonymizeEmployee(emp)"
               [disabled]="isEmployeeBusy(emp.id)"
-              title="Pseudonimizza definitivamente dipendente"
-              aria-label="Pseudonimizza dipendente"
-              data-tooltip="Pseudonimizza dipendente"
+              title="Elimina fascicolo dipendente"
+              aria-label="Elimina fascicolo dipendente"
+              data-tooltip="Elimina fascicolo dipendente"
             >
               <i class="fas fa-user-secret" aria-hidden="true"></i>
             </button>

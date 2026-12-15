@@ -9,7 +9,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
         <header class="invoice-toolbar mv-entity-toolbar" data-audit-toolbar="fatture-elenco">
           <div class="invoice-title-group mv-entity-toolbar__title">
             <h1>Fatture vendita</h1>
-            <button type="button" class="btn mv-toolbar-back mv-mobile-home-back">
+            <button type="button" class="btn mv-toolbar-back mv-back-button mv-mobile-home-back">
               <i class="fas fa-arrow-left" aria-hidden="true"></i>
               Torna indietro
             </button>
@@ -29,7 +29,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
         <header class="accounting-toolbar mv-entity-toolbar" data-audit-toolbar="contabilita-date">
           <div class="mv-entity-toolbar__title">
             <h1>Cruscotto contabile</h1>
-            <button type="button" class="btn mv-toolbar-back mv-mobile-home-back">← Torna indietro</button>
+            <button type="button" class="btn mv-toolbar-back mv-back-button mv-mobile-home-back">← Torna indietro</button>
           </div>
           <div class="mv-entity-toolbar__controls economics-toolbar-controls">
             <label class="compact-toolbar-field">Da <input type="date" /></label>
@@ -44,7 +44,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
         <header class="request-page-toolbar mv-entity-toolbar" data-audit-toolbar="magazzino-elenco">
           <div class="mv-entity-toolbar__title">
             <h1>Lista prodotti del magazzino interno</h1>
-            <button type="button" class="btn mv-toolbar-back mv-mobile-home-back">← Torna indietro</button>
+            <button type="button" class="btn mv-toolbar-back mv-back-button mv-mobile-home-back">← Torna indietro</button>
             <button type="button" class="mv-toolbar-primary">+ Nuovo</button>
           </div>
           <div class="mv-entity-toolbar__controls">
@@ -62,7 +62,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
         <header class="mv-entity-toolbar" data-audit-toolbar="ordini-servizio">
           <div class="mv-entity-toolbar__title">
             <h1>Ordini di servizio</h1>
-            <button type="button" class="btn mv-toolbar-back mv-mobile-home-back">← Torna indietro</button>
+            <button type="button" class="btn mv-toolbar-back mv-back-button mv-mobile-home-back">← Torna indietro</button>
           </div>
           <div class="mv-entity-toolbar__controls">
             <label class="service-order-search-field">
@@ -81,7 +81,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
             <h1>Scadenze attrezzature e presidi del cliente</h1>
           </div>
           <div class="mv-entity-toolbar__controls">
-            <button type="button" class="mv-toolbar-back">← Torna indietro</button>
+            <button type="button" class="mv-toolbar-back mv-back-button">← Torna indietro</button>
             <button type="button" class="mv-toolbar-primary">Aggiorna</button>
             <button type="button" class="mv-toolbar-primary">Aggiungi presidi</button>
           </div>
@@ -92,7 +92,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
         <header class="candidate-toolbar mv-entity-toolbar" data-audit-toolbar="candidati-filtri">
           <div class="candidate-toolbar__left mv-entity-toolbar__title">
             <h1>Candidati e colloqui</h1>
-            <button type="button" class="btn btn-back-glass">← Torna indietro</button>
+            <button type="button" class="btn mv-toolbar-back mv-back-button">← Torna indietro</button>
             <button type="button" class="btn btn-pink">+ Nuovo</button>
           </div>
           <div class="candidate-toolbar__right mv-entity-toolbar__controls">

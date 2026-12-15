@@ -4,7 +4,7 @@
     <header class="customer-page-toolbar mv-entity-toolbar">
       <div class="customer-title-actions mv-entity-toolbar__title">
         <h1>Clienti</h1>
-        <button type="button" class="btn mv-toolbar-back mv-mobile-home-back" (click)="back()">← Torna indietro</button>
+        <button type="button" class="mv-mobile-home-back mv-toolbar-back mv-back-button" (click)="back()"><span class="mv-back-button__icon" aria-hidden="true">←</span> <span>Torna indietro</span></button>
         <button
           type="button"
           class="btn mv-toolbar-primary"
@@ -152,7 +152,7 @@
                 <span *ngIf="ticketCounts[customer.numeroCliente]" class="badge bg-danger" mvBadgePriority="CUSTOMER_TICKETS">{{ticketCounts[customer.numeroCliente]}} ticket da leggere</span>
                 <span class="badge bg-warning text-dark" *ngIf="customer.active === false">Archiviato</span>
                 <span *ngFor="let issue of workplaceIssues[customer.numeroCliente] || []" class="badge" mvBadgePriority="WORKPLACE_ISSUES" [class.bg-warning]="issue.tone === 'warning'" [class.text-dark]="issue.tone === 'warning'" [class.bg-danger]="issue.tone === 'danger'">{{ issue.label }}</span>
-                <span class="badge bg-secondary" *ngIf="customer.anonymizedAt">Pseudonimizzato</span>
+                <span class="badge bg-secondary" *ngIf="customer.anonymizedAt">Dati della scheda rimossi</span>
               </span>
 
               <span class="chev">▾</span>
@@ -285,8 +285,8 @@
                     (click)="anonymizeCustomer(customer)"
                     class="mv-record-action mv-record-action--danger action-with-tooltip"
                     title="Elimina definitivamente i dati personali del cliente archiviato"
-                    aria-label="Pseudonimizza cliente"
-                    data-tooltip="Pseudonimizza"
+                    aria-label="Elimina fascicolo cliente"
+                    data-tooltip="Elimina fascicolo"
                   >
                     <mat-icon>person_off</mat-icon>
                   </button>

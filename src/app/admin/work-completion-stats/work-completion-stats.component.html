@@ -1,5 +1,5 @@
 <main class="standard-management-page stats-page">
-  <header class="mv-entity-toolbar"><div class="mv-entity-toolbar__title"><h1>Statistiche e qualità</h1><span>Valutazioni, scadenze e controlli del servizio</span></div><button type="button" class="back" (click)="back()">← Home</button></header>
+  <header class="mv-entity-toolbar"><div class="mv-entity-toolbar__title"><h1>Statistiche e qualità</h1><span>Valutazioni, scadenze e controlli del servizio</span></div><button type="button" class="mv-toolbar-back mv-back-button" (click)="back()"><span class="mv-back-button__icon" aria-hidden="true">←</span> <span>Home</span></button></header>
   <nav class="dataset-tabs" aria-label="Statistiche disponibili"><button *ngIf="access.feedback" [class.active]="kind==='feedback'" (click)="switchKind('feedback')">Valutazioni dei clienti</button><button *ngIf="access.quality" [class.active]="kind==='quality'" (click)="switchKind('quality')">Controlli qualità interni</button></nav>
   <p role="alert" class="notice error" *ngIf="error">{{error}}</p><p class="notice" *ngIf="ready && !access.feedback && !access.quality">Non hai ancora un permesso per consultare i dati delle statistiche. È possibile abilitare separatamente valutazioni dei clienti e controlli interni.</p>
   <ng-container *ngIf="ready && access[kind]">

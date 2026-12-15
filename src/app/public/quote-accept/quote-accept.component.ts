@@ -18,6 +18,7 @@ interface QuoteAcceptanceMeta {
 interface SigningDeclaration { id:string; kind:string; text:string; required:boolean; clauseReferences:string; linkUrl:string; linkLabel:string; linkVersion:string; accepted?:boolean; }
 interface QuoteAcceptancePayload {
   withdrawalEnabled?: boolean;
+  withdrawalFormUrl?: string;
   withdrawal?: {quoteNumber:string;enabled:boolean;canWithdraw:boolean;expiresAt:string|null;receivedAt:string|null;declaration:string;signerName:string;receiptEmail:string;receiptSent:boolean;expiresAtLabel:string;receivedAtLabel:string;signedAtLabel:string};
   declarations?: SigningDeclaration[];
   signingEvidence?: {declarations:SigningDeclaration[];signerName:string;signerRole:string;choicesHashSha256:string;approvedAt:string;signedAt:string};

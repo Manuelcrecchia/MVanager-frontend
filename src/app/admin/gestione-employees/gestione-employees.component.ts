@@ -401,8 +401,8 @@ export class GestioneEmployeesComponent implements OnInit, OnDestroy {
     try {
       const confirmation = reactivate
         ? `Vuoi riattivare il dipendente "${emp.nome} ${emp.cognome}"?`
-        : `Pseudonimizzare definitivamente il dipendente "${emp.nome} ${emp.cognome}"? ` +
-          `L'ID e lo storico di turni, ore e timbrature resteranno collegati, ma il dipendente non potrà più essere riattivato.`;
+        : `Eliminare il fascicolo completo del dipendente "${emp.nome} ${emp.cognome}"? ` +
+          `Saranno rimossi dati, documenti, note e storico gestiti, solo se l’intero fascicolo è scaduto e senza sospensioni. L’operazione è irreversibile.`;
       if (!await this.appDialog.confirm(confirmation)) return;
 
       await firstValueFrom(this.http.post(
@@ -413,8 +413,8 @@ export class GestioneEmployeesComponent implements OnInit, OnDestroy {
       this.getEmployees();
       this.appDialog.show(
         reactivate ? `Dipendente ${emp.nome} ${emp.cognome} riattivato con successo.`
-          : `Dipendente ID ${employeeId} pseudonimizzato definitivamente.`,
-        reactivate ? 'Riattivazione completata' : 'Pseudonimizzazione completata',
+          : `Dipendente ID ${employeeId} rimosso dagli archivi gestiti.`,
+        reactivate ? 'Riattivazione completata' : 'Rimozione completata',
         'success',
       );
     } catch (error) {

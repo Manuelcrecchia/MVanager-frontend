@@ -253,13 +253,6 @@ export class PrivateAreaComponent {
       });
   }
 
-  /**
-   * Mostra/Nasconde password
-   */
-  togglePasswordVisibility(input: HTMLInputElement) {
-    input.type = input.type === 'password' ? 'text' : 'password';
-  }
-
   toggleCompanyDropdown(): void {
     if (this.companiesLoading || this.companiesError || !this.companies.length) {
       this.companyDropdownOpen = false;

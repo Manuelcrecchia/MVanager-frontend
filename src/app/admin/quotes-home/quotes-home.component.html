@@ -2,7 +2,7 @@
   <header class="mv-entity-toolbar quotes-page-toolbar">
     <div class="mv-entity-toolbar__title">
       <h1>Preventivi</h1>
-      <button type="button" class="btn mv-toolbar-back mv-mobile-home-back" (click)="back()">← Torna indietro</button>
+      <button type="button" class="mv-mobile-home-back mv-toolbar-back mv-back-button" (click)="back()"><span class="mv-back-button__icon" aria-hidden="true">←</span> <span>Torna indietro</span></button>
       <button type="button"
         *ngIf="globalService.hasPermission('QUOTES_MANAGE')"
         class="btn mv-toolbar-primary"

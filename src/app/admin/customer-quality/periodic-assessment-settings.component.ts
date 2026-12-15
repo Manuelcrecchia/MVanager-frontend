@@ -36,7 +36,7 @@ type CategoryDefaults = ScheduleDefaults & Pick<RecurringCategory, 'key' | 'labe
       <header class="mv-entity-toolbar">
         <div class="mv-entity-toolbar__title"><h1>Valutazioni periodiche</h1></div>
         <div class="mv-entity-toolbar__controls">
-          <a class="btn mv-toolbar-back" routerLink="/homeAdmin">← Torna indietro</a>
+          <a class="mv-toolbar-back mv-back-button" routerLink="/homeAdmin"><span class="mv-back-button__icon" aria-hidden="true">←</span> <span>Torna indietro</span></a>
         </div>
       </header>
       <section class="container">

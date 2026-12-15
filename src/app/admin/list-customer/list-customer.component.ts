@@ -521,14 +521,14 @@ export class ListCustomerComponent {
     if (!this.globalService.hasPermission('CUSTOMERS_ANONYMIZE')) return;
     const label = this.getCustomerDisplayName(customer) || customer.numeroCliente;
     if (!await this.appDialog.confirm(
-      `Pseudonimizzare definitivamente il cliente "${label}"? L’anagrafica sarà sostituita e non potrà essere riattivata. Documenti e storico restano conservati; la loro scadenza si gestisce da Privacy e conservazione.`,
+      `Eliminare il fascicolo completo del cliente "${label}"? Saranno rimossi dati, documenti, note e storico gestiti, solo se l’intero fascicolo è scaduto e senza sospensioni. L’operazione è irreversibile.`,
     )) return;
 
     this.http.post<{ numeroCliente: string }>(this.globalService.url + 'customers/anonymize', {
       numeroCliente: customer.numeroCliente,
     }, { headers: this.globalService.headers }).subscribe({
       next: (response) => {
-        alert(`Anagrafica pseudonimizzata. Documenti e storico restano conservati.`);
+        alert(`Fascicolo rimosso dagli archivi gestiti.`);
         this.getCustomers();
       },
       error: (err) => {

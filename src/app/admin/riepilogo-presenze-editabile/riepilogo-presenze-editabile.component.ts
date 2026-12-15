@@ -244,7 +244,7 @@ async caricaPresenze(silent = false): Promise<void | boolean> {
             const sum = (parseFloat(curr) || 0) + (parseFloat(oreVal) || 0);
             dip.tipologie[this.workCategoryLabel][index] = this.formatOreStr(sum);
           } else if (categoria !== this.workCategoryLabel) {
-            dip.tipologie[categoria][index] = oreVal ? this.formatOreStr(oreVal) : '0.00';
+            dip.tipologie[categoria][index] = this.formatOreStr((parseFloat(dip.tipologie[categoria][index]) || 0) + (parseFloat(oreVal) || 0));
           }
         });
       });
@@ -438,7 +438,7 @@ async caricaPresenze(silent = false): Promise<void | boolean> {
       if (categoria === this.workCategoryLabel) {
         workCategoryHours += ore;
       } else {
-        d.tipologie[categoria][i] = voce.ore ? this.formatOreStr(voce.ore) : '0.00';
+        d.tipologie[categoria][i] = this.formatOreStr((parseFloat(d.tipologie[categoria][i]) || 0) + ore);
       }
     });
 

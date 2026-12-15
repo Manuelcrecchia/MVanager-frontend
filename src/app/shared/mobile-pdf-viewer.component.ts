@@ -19,6 +19,7 @@ export function supportsMobilePdfRendering(): boolean {
 export class MobilePdfViewerComponent implements AfterViewInit, OnChanges, OnDestroy {
   @Input() src = '';
   @Input() page = 1;
+  @Input() zoom = 1;
   @Output() loaded = new EventEmitter<{ numPages?: number }>();
   @Output() download = new EventEmitter<void>();
   @ViewChild('host', { read: ViewContainerRef, static: true }) host!: ViewContainerRef;
@@ -40,6 +41,11 @@ export class MobilePdfViewerComponent implements AfterViewInit, OnChanges, OnDes
       if (this.destroyed) return;
       this.module = createNgModule(pdf.PdfViewerModule, this.injector);
       this.viewer = this.host.createComponent(pdf.PdfViewerComponent, { ngModuleRef: this.module });
+      // The renderer's scroll container is absolutely positioned. Its dynamic
+      // host needs real dimensions so PDF.js can measure and render the page.
+      const element = this.viewer.location.nativeElement as HTMLElement;
+      element.style.width = '100%';
+      element.style.height = '100%';
       for (const [key, value] of Object.entries({ 'show-all': false, 'original-size': false, autoresize: true, 'render-text': false, 'zoom-scale': 'page-width', zoom: 1 })) {
         this.viewer.setInput(key, value);
       }
@@ -53,6 +59,7 @@ export class MobilePdfViewerComponent implements AfterViewInit, OnChanges, OnDes
   ngOnChanges(): void {
     this.viewer?.setInput('src', this.src);
     this.viewer?.setInput('page', this.page);
+    this.viewer?.setInput('zoom', this.zoom);
   }
 
   ngOnDestroy(): void {

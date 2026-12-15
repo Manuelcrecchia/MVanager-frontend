@@ -737,7 +737,7 @@ export class SettingsEmployeesComponent implements OnInit, OnChanges {
 
   async anonymizeEmployee(emp: Employee): Promise<void> {
     if (!await this.appDialog.confirm(
-      `Pseudonimizzare definitivamente il dipendente "${emp.nome} ${emp.cognome}"? L'ID e lo storico di turni, ore e timbrature resteranno collegati, ma il dipendente non potrà più essere riattivato.`,
+      `Eliminare il fascicolo completo del dipendente "${emp.nome} ${emp.cognome}"? Saranno rimossi dati, documenti, note e storico gestiti, solo se l’intero fascicolo è scaduto e senza sospensioni. L’operazione è irreversibile.`,
     )) return;
 
     this.isLoading = true;
@@ -749,7 +749,7 @@ export class SettingsEmployeesComponent implements OnInit, OnChanges {
     }).subscribe({
       next: () => {
         this.isLoading = false;
-        alert(`Dipendente ID ${emp.id} pseudonimizzato definitivamente.`);
+        alert(`Dipendente ID ${emp.id} rimosso dagli archivi gestiti.`);
         this.fetchEmployees();
       },
       error: (err) => {

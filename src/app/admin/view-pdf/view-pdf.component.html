@@ -1,7 +1,7 @@
 <div class="standard-management-page pdf-page">
   <header class="mv-entity-toolbar pdf-page-header">
     <div class="mv-entity-toolbar__title"><h1>{{ documentTitle || 'Documento PDF' }}</h1></div>
-    <div class="mv-entity-toolbar__controls"><button type="button" class="btn mv-toolbar-back" (click)="back()">&larr; Torna indietro</button></div>
+    <div class="mv-entity-toolbar__controls"><button type="button" class="mv-toolbar-back mv-back-button" (click)="back()"><span class="mv-back-button__icon" aria-hidden="true">←</span> <span>Torna indietro</span></button></div>
   </header>
 
   <div class="pdf-shell" [class.pdf-shell--mobile]="mobileWebPdfViewer" #pdfShell>
@@ -38,7 +38,7 @@
       class="mobile-pdf-viewer"
       [src]="pdfSrc"
       [page]="mobilePdfPage"
-      [style.width.%]="currentPdfZoom * 100"
+      [zoom]="currentPdfZoom"
       [style.transform]="'scale(' + mobilePinchPreview + ')'"
       [style.transform-origin]="mobilePinchOrigin"
       (loaded)="onMobilePdfLoaded($event)"

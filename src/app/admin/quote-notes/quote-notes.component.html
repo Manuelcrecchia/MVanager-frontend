@@ -4,9 +4,7 @@
     <header class="mv-entity-toolbar notes-toolbar">
       <!-- Sinistra: back + titolo -->
       <div class="mv-entity-toolbar__title toolbar-left">
-        <button class="btn mv-toolbar-back" type="button" (click)="back()">
-          &larr; Torna Indietro
-        </button>
+        <button class="mv-toolbar-back mv-back-button" type="button" (click)="back()"><span class="mv-back-button__icon" aria-hidden="true">←</span> <span>Torna indietro</span></button>
         <div class="toolbar-title">
           <h1>Note preventivo</h1>
           <span class="prev-nom">#{{ globalService.quoteNumber(numeroPreventivo) }} · {{ displayName }}</span>

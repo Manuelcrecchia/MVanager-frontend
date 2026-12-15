@@ -4,9 +4,7 @@
       <h1>{{ isEditMode ? 'Modifica ordine di servizio' : 'Nuovo ordine di servizio' }}</h1>
     </div>
     <div class="mv-entity-toolbar__controls">
-      <button class="mv-toolbar-back" type="button" (click)="goBack()">
-        &larr; Torna indietro
-      </button>
+      <button class="mv-toolbar-back mv-back-button" type="button" (click)="goBack()"><span class="mv-back-button__icon" aria-hidden="true">←</span> <span>Torna indietro</span></button>
     </div>
   </header>
 

@@ -1,3 +1,4 @@
+import {LeaveBalancesComponent} from './admin/leave-balances.component';
 import {CustomerWorkAlertsComponent} from './admin/customer-work-alerts.component';
 import {CustomerWorkRegistersComponent} from './admin/customer-work-registers.component';
 import { CustomerQualityComponent } from './admin/customer-quality/customer-quality.component';
@@ -84,6 +85,7 @@ import { AuthLevelGuard } from './auth-level.guard';
 import { AdminShellRedirectGuard } from './admin-shell-redirect.guard';
 
 const routes: Routes = [
+  {path:'leave-balances',component:LeaveBalancesComponent,canActivate:[AdminShellRedirectGuard,AuthGuard,AuthLevelGuard],data:{permission:'LEAVE_BALANCES_VIEW',feature:'leaveBalances'}},
   { path: 'clienti', loadComponent: () => import('./public/customer-portal/customer-portal.component').then(m => m.CustomerPortalComponent) },
   { path: 'clienti/:tenant', loadComponent: () => import('./public/customer-portal/customer-portal.component').then(m => m.CustomerPortalComponent) },
   { matcher: segments => segments.length === 0 && typeof window !== 'undefined' && isCustomerPortalHost(window.location.hostname) ? { consumed: [] } : null,
@@ -105,6 +107,7 @@ const routes: Routes = [
     canActivate: [AuthGuard, AuthLevelGuard],
     data: { allowConsultation: true },
     children: [
+      {path:'leave-balances',component:LeaveBalancesComponent,canActivate:[AuthGuard,AuthLevelGuard],data:{permission:'LEAVE_BALANCES_VIEW',feature:'leaveBalances'}},
       { path: 'customerCommunications', loadComponent: () => import('./admin/customer-portal/customer-communications-admin.component').then(m => m.CustomerCommunicationsAdminComponent), canActivate: [AuthGuard, AuthLevelGuard], data: { permission: 'CUSTOMER_COMMUNICATIONS_VIEW', feature: 'customerCommunications' } },
       { path: 'customerTickets', loadComponent: () => import('./admin/customer-portal/customer-tickets-admin.component').then(m => m.CustomerTicketsAdminComponent), canActivate: [AuthGuard, AuthLevelGuard], data: { permission: 'CUSTOMER_TICKETS_VIEW', feature: 'customerTickets' } },
       { path: 'customerPortalEmails', loadComponent: () => import('./admin/customer-portal/customer-portal-emails.component').then(m => m.CustomerPortalEmailsComponent), canActivate: [AuthGuard, AuthLevelGuard], data: { permission: 'CUSTOMER_PORTAL_EMAIL_MANAGE', feature: 'customerPortalEmails' } },
