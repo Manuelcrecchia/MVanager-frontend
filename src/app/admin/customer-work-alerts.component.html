@@ -1,7 +1,8 @@
 <section class="mv-page-container work-alert-page">
-  <header class="mv-entity-toolbar work-alert-heading"><div><p class="eyebrow">Avvisi all’ingresso · {{customerName}}</p><h1>Avvisi e letture</h1></div><a routerLink="/homeAdmin/listCustomer">Torna ai clienti</a></header>
+  <header class="mv-entity-toolbar work-alert-heading"><div><p class="eyebrow">Avvisi all’ingresso · {{customerName}}</p><h1>Avvisi e letture</h1></div><a class="mv-toolbar-back mv-back-button" routerLink="/homeAdmin/listCustomer" aria-label="Torna ai clienti"><span class="mv-back-button__icon" aria-hidden="true">←</span> <span>Clienti</span></a></header>
   <p class="page-note">Avanzamento, prossimi messaggi e conferme di lettura, per ogni gruppo di avvisi.</p>
-  <div class="page-actions"><button *ngIf="canManage()" type="button" class="btn btn-primary" (click)="newAlert()">Nuovo avviso</button><button type="button" class="btn btn-outline-primary" [disabled]="loading" (click)="refresh()">{{loading?'Aggiornamento…':'Aggiorna avvisi e letture'}}</button></div>
+  <div class="page-actions"><button *ngIf="canManage()" type="button" class="btn btn-primary" [disabled]="loading || !categories.length" (click)="newAlert()">Nuovo avviso</button><button type="button" class="btn btn-outline-primary" [disabled]="loading" (click)="refresh()">{{loading?'Aggiornamento…':'Aggiorna avvisi e letture'}}</button></div>
+  <p *ngIf="!loading && !error && !categories.length" class="page-note">Nessuna categoria di lavoro disponibile per questo cliente.</p>
   <p role="alert" *ngIf="error" class="alert alert-danger">{{error}}</p><p role="status" *ngIf="message">{{message}}</p>
   <p *ngIf="!loading&&!error&&!alerts.length" class="empty">Nessun avviso configurato per questo cliente.</p>
   <article *ngFor="let row of alerts;trackBy:trackAlert" class="alert-group" [attr.aria-label]="row.config.title">
@@ -23,7 +24,7 @@
   </article>
   <p class="page-note">Le conferme riguardano gli avvisi già assegnati dopo un ingresso. “Ho letto” non attesta l’esecuzione del lavoro; per le conferme offline l’orario è quello di ricezione sul server.</p>
 <form #editor *ngIf="draft" class="mv-card alert-editor" (ngSubmit)="save()"><h2>{{editing?'Modifica avviso':'Nuovo avviso'}}</h2><fieldset [disabled]="saving"><label>Titolo<input name="title" [(ngModel)]="draft.title" required maxlength="200"></label>
-<fieldset><legend>Categorie del lavoro</legend><label *ngFor="let category of categories" class="check"><input type="checkbox" [name]="'category-'+category.key" [checked]="draft.categories.includes(category.key)" (change)="toggle(category.key)">{{category.label}}</label></fieldset>
+<fieldset><legend>Categorie del lavoro</legend><p *ngIf="!categories.length">Nessuna categoria di lavoro disponibile per questo cliente.</p><label *ngFor="let category of categories" class="check"><input type="checkbox" [name]="'category-'+category.key" [checked]="draft.categories.includes(category.key)" (change)="toggle(category.key)">{{category.label}}</label></fieldset>
 <label>Destinatari<select name="audience" [(ngModel)]="draft.audience"><option value="all">Tutti i dipendenti del turno</option><option value="leaders">Solo caposquadra</option></select></label>
 <label>Programmazione<select name="mode" [(ngModel)]="draft.mode"><option value="once">Una sola volta</option><option value="every">Ogni turno</option><option value="time">Ogni N giorni, settimane o mesi</option><option value="turns">Ogni N turni</option><option value="rotation">Messaggi a rotazione</option></select></label>
 <label *ngIf="['time','turns','rotation'].includes(draft.mode)">Ogni<input type="number" name="interval" [(ngModel)]="draft.interval" min="1" max="1000" required></label>

@@ -15,6 +15,12 @@ export class AssignDialogComponent implements OnInit {
   selectedCapisquadra: number[] = [];
   capisquadraNotes: { [employeeId: number]: string } = {};
   employeeDocumentBlocks: Partial<Record<'work_completion' | 'periodic_evaluation' | 'quality_control', boolean>> = {};
+  documentAvailability = { work_completion: false, periodic_evaluation: false, quality_control: false };
+  documentAvailabilityError = false;
+
+  get hasEmployeeDocuments(): boolean {
+    return Object.values(this.documentAvailability).some(value => value === true);
+  }
   busyIds: number[] = [];
   forceConfirmed = false;
   shiftContext: any = null;
@@ -55,6 +61,17 @@ export class AssignDialogComponent implements OnInit {
 
     if (this.data.numeroCliente) {
       this.loadShiftContext(this.data.numeroCliente, this.data.selectedDate);
+      const params = {
+        numeroCliente: String(this.data.numeroCliente),
+        categoryKey: String(this.data.categories || this.data.appointment?.categories || ''),
+        date: String(this.data.selectedDate || ''),
+        appointmentId: String(this.data.appointmentId || this.data.id || ''),
+      };
+      this.http.get<typeof this.documentAvailability>(this.globalService.url + 'shifts/employee-document-availability', { params })
+        .subscribe({
+          next: availability => { this.documentAvailability = availability; },
+          error: () => { this.documentAvailabilityError = true; },
+        });
     } else {
       this.shiftContextLoaded = true;
     }
