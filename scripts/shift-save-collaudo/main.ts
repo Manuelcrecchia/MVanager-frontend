@@ -37,6 +37,9 @@ class AuditComponent {
   (window as any).shiftAudit=this;
   window.alert=message=>{this.status=String(message);this.popups.push(String(message));};
   offline.start();
+  this.socketService.onResourceChanges('shifts').subscribe(() => {
+    if (this.component) void this.component.refreshRealtimeData(new Set(['shifts']));
+  });
  }
 }
 const fakeGlobal = {url:session.baseUrl,token:session.token,headers:{Authorization:'Bearer '+session.token,'X-Tenant-Id':session.tenant}, hasTenantFeature:(feature:string)=>['shifts','employeeApp','customers','documents'].includes(feature),hasPermission:()=>true,getTenantRoutePlanningConfig:()=>({}),getAppointmentCategoryDetails:()=>[{key:'work',forShifts:true}],getRecordValueByRole:()=>null,getEffectiveCustomerAddressFields:()=>({}),buildCustomerAddress:()=>''};

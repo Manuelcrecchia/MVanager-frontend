@@ -31,6 +31,12 @@ export class CalendarSettingsComponent implements OnInit {
   navigatorSaving = false;
   navigatorFeedback = '';
   constructor(private http: HttpClient, public global: GlobalService, private router: Router, public widget: AgendaWidgetService, public tenantService: TenantService) {}
+  readonly realtimeResources = ['appointments'];
+  refreshRealtimeData(): boolean | void {
+    if (this.loading || this.saving) return false;
+    this.load();
+  }
+
   ngOnInit(): void {
     if (this.widget.available) void this.widget.getPreferences().then(options => this.widgetOptions = options);
     if (this.widget.navigationAvailable) void this.loadNavigators();

@@ -15,7 +15,7 @@ export class RealtimeSyncService {
   private connectionSubscription?: Subscription;
   private socketSessionKey = '';
   private refreshTimer?: ReturnType<typeof setTimeout>;
-  private pendingViews = new Set<RealtimeView>();
+  private pendingViews = new Map<RealtimeView, Set<string>>();
   private flushing = false;
   private hiddenAt = 0;
   private browserListenersInstalled = false;
@@ -38,21 +38,25 @@ export class RealtimeSyncService {
         this.prunePendingViews();
         this.bindCurrentSession();
       });
+    this.global.sessionChanges.subscribe(() => this.bindCurrentSession());
     this.installBrowserRecoveryListeners();
     this.bindCurrentSession();
   }
 
   private bindCurrentSession(): void {
-    const key = `${this.global.url}|${this.global.token}`;
-    if (!this.global.token || !this.global.url) {
+    const key = this.socket.sessionKey();
+    if (key !== this.socketSessionKey) {
+      this.pendingViews.clear();
+      clearTimeout(this.refreshTimer);
+      this.refreshTimer = undefined;
+    }
+    if (!key) {
       this.socketSubscription?.unsubscribe();
       this.connectionSubscription?.unsubscribe();
       this.socketSubscription = undefined;
       this.connectionSubscription = undefined;
       this.socketSessionKey = '';
-      this.pendingViews.clear();
-      clearTimeout(this.refreshTimer);
-      this.refreshTimer = undefined;
+      this.socket.disconnect();
       return;
     }
     if (key === this.socketSessionKey && this.socketSubscription) return;
@@ -68,16 +72,14 @@ export class RealtimeSyncService {
   }
 
   private handleConnectionState(state: RealtimeConnectionState): void {
-    // Se la sessione e' stata recuperata, Socket.IO riproduce i pacchetti
-    // mancanti. Negli altri casi rileggiamo i dati, senza ricreare la pagina.
-    if (state.connected && state.reconnected && !state.recovered) {
-      this.requestConsistencyRefresh('reconnected_without_recovery');
+    if (state.connected && state.reconnected) {
+      this.requestConsistencyRefresh('reconnected');
     }
   }
 
   private handleChange(change: ResourceChange): void {
     if (change?.resource === 'appointments') void this.agendaWidget.refresh(true);
-    if (!change?.resource || change.originClientId === getRealtimeClientId()) return;
+    if (!change?.resource) return;
     if (change.resource === 'service_announcements') {
       const apps = Array.isArray(change.metadata?.['apps'])
         ? change.metadata?.['apps']
@@ -87,7 +89,7 @@ export class RealtimeSyncService {
       }
       return;
     }
-    this.queueViews(change.resource);
+    this.queueViews(change.resource, change.originClientId === getRealtimeClientId());
   }
 
   requestConsistencyRefresh(_reason = 'manual_consistency_check'): void {
@@ -103,6 +105,7 @@ export class RealtimeSyncService {
         this.hiddenAt = Date.now();
         return;
       }
+      this.bindCurrentSession();
       this.socket.ensureConnected();
       if (this.hiddenAt && Date.now() - this.hiddenAt >= 30_000) {
         this.requestConsistencyRefresh('app_resumed');
@@ -110,6 +113,7 @@ export class RealtimeSyncService {
       this.hiddenAt = 0;
     });
     window.addEventListener('online', () => {
+      this.bindCurrentSession();
       this.socket.ensureConnected();
       this.requestConsistencyRefresh('network_restored');
     });
@@ -130,15 +134,17 @@ export class RealtimeSyncService {
 
   private prunePendingViews(): void {
     const active = new Set(this.activeViews());
-    for (const view of this.pendingViews) if (!active.has(view)) this.pendingViews.delete(view);
+    for (const view of this.pendingViews.keys()) if (!active.has(view)) this.pendingViews.delete(view);
   }
 
-  private queueViews(resource: string): void {
-    if (!this.global.token) return;
+  private queueViews(resource: string, own = false): void {
+    if (!this.global.token || this.global.consultationOnly) return;
     for (const view of this.activeViews()) {
-      if (!view.realtimeResources.length) continue;
+      if (!view.realtimeResources.length || (own && !view.realtimeIncludeOwnChanges)) continue;
       if (resource !== 'application' && (view.realtimeHandledLocally || !view.realtimeResources.includes(resource))) continue;
-      this.pendingViews.add(view);
+      const resources = this.pendingViews.get(view) ?? new Set<string>();
+      resources.add(resource);
+      this.pendingViews.set(view, resources);
     }
     if (!this.refreshTimer && this.pendingViews.size) this.scheduleFlush(120);
   }
@@ -153,18 +159,26 @@ export class RealtimeSyncService {
   private async flushViews(): Promise<void> {
     if (this.flushing) return;
     this.flushing = true;
-    this.prunePendingViews();
-    if (!this.global.token) { this.pendingViews.clear(); this.flushing = false; return; }
-    for (const view of [...this.pendingViews]) {
-      this.pendingViews.delete(view);
-      try {
-        if (await view.refreshRealtimeData() === false) this.pendingViews.add(view);
-      } catch (error) {
-        console.warn('[Realtime] Data refresh failed', error);
+    const session = this.socketSessionKey;
+    try {
+      this.prunePendingViews();
+      for (const [view, resources] of [...this.pendingViews]) {
+        if (!this.global.token || session !== this.socketSessionKey) break;
+        if (!this.pendingViews.delete(view) || !this.activeViews().includes(view)) continue;
+        try {
+          const result = await view.refreshRealtimeData(resources);
+          if (result === false && session === this.socketSessionKey && this.activeViews().includes(view)) {
+            const pending = this.pendingViews.get(view) ?? new Set<string>();
+            resources.forEach(resource => pending.add(resource));
+            this.pendingViews.set(view, pending);
+          }
+        } catch (error) {
+          console.warn('[Realtime] Data refresh failed', error);
+        }
       }
+    } finally {
+      this.flushing = false;
+      if (this.pendingViews.size && !this.refreshTimer) this.scheduleFlush(1000);
     }
-    // Busy views retain their invalidation, including after focus moves away.
-    this.flushing = false;
-    if (this.pendingViews.size && !this.refreshTimer) this.scheduleFlush(1000);
   }
 }

@@ -60,6 +60,21 @@ export class CustomerTicketsComponent implements OnChanges,OnDestroy {
   private options(){return{headers:new HttpHeaders({'X-Tenant-Id':this.tenant,Authorization:'Bearer '+this.token})};}
   ngOnChanges(){this.openGeneration++;this.detail=null;this.creating=false;this.attachments=[];void this.load().then(()=>{if(this.initialTicket)void this.open(Number(this.initialTicket));});}
   ngOnDestroy(){this.generation++;this.openGeneration++;}
+  async refreshAdmin(): Promise<void> {
+    if (!this.admin) return;
+    const id = this.detail?.id;
+    const generation = this.openGeneration;
+    await this.load();
+    if (!id || generation !== this.openGeneration || this.busy || this.reply || this.attachments.length) return;
+    try {
+      const current = await firstValueFrom(this.http.get<any>(this.api + 'tickets/' + id, this.options()));
+      if (generation === this.openGeneration && this.detail?.id === id && !this.busy && !this.reply && !this.attachments.length) {
+        this.detail = current;
+      }
+    } catch (error) {
+      if (generation === this.openGeneration) this.showError(error);
+    }
+  }
   async refresh(){if(this.busy||this.loading)return;this.notice='';const current=this.detail?.id;await this.load();if(current&&!this.reply.trim()&&!this.attachments.length)await this.open(current);}
   label(status:string){return({sent:'Inviato',working:'In lavorazione',closed:'Chiuso'} as any)[status]||status;}
   async load(more=false){const offset=more?this.tickets.length:0;const generation=++this.generation;this.loading=true;this.error='';try{const rows=await firstValueFrom(this.http.get<any[]>(this.api+'tickets',{...this.options(),params:{...(offset?{offset:String(offset)}:{}),...(this.admin&&this.customerId?{customerId:this.customerId}:{}),...(this.status?{status:this.status}:{})}}));if(generation===this.generation){this.hasMore=rows.length===200;this.tickets=more?[...this.tickets,...rows.filter(row=>!this.tickets.some(old=>old.id===row.id))]:rows;}}catch(e:any){this.showError(e);}finally{if(generation===this.generation)this.loading=false;}}

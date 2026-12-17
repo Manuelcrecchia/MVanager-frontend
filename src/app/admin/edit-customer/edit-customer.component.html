@@ -349,7 +349,7 @@
       </div>
     </section>
 
-    <app-customer-work-register-settings *ngIf="globalService.hasTenantFeature('workRegister') && globalService.hasPermission('WORK_REGISTER_MANAGE')" [customer]="customerModelService"  [customerId]="customerModelService.numeroCliente" (configurationChange)="workRegisterConfig=$event" />
+    <app-customer-work-register-settings #registerSettings *ngIf="globalService.hasTenantFeature('workRegister') && globalService.hasPermission('WORK_REGISTER_MANAGE')" [customer]="customerModelService"  [customerId]="customerModelService.numeroCliente" (configurationChange)="workRegisterConfig=$event" />
     <div class="col-12 text-center mt-4">
       <button mat-raised-button color="primary" type="button" (click)="editCustomer()" [disabled]="saving">
         {{ saving ? 'Salvataggio in corso…' : 'Salva' }}

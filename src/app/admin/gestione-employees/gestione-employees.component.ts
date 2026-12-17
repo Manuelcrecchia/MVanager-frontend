@@ -1,5 +1,5 @@
 import { normalizeWhatsappPhone } from '../../shared/whatsapp';
-import { Component, OnDestroy, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit, ViewChild } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { GlobalService } from '../../service/global.service';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -17,6 +17,7 @@ import { AdminListState, AdminListStateService } from '../admin-list-state.servi
   styleUrls: ['./gestione-employees.component.css'],
 })
 export class GestioneEmployeesComponent implements OnInit, OnDestroy {
+  @ViewChild('employeeSettings') embeddedEditor?: unknown;
 
   readonly realtimeResources = ["employees"];
   refreshRealtimeData(): void | boolean | Promise<void | boolean> {

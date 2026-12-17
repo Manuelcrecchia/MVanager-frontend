@@ -243,6 +243,8 @@ interface SupplierOrder {
   styleUrls: ['./internal-warehouse.component.css'],
 })
 export class InternalWarehouseComponent implements OnInit, OnDestroy {
+  readonly sharedEditor = 'internal-warehouse';
+  activeProductEditor?: 'product' | 'category';
 
   readonly realtimeResources = ["internal_warehouse","material_orders"];
   readonly realtimeHandledLocally = true;
@@ -2517,14 +2519,14 @@ export class InternalWarehouseComponent implements OnInit, OnDestroy {
     }
     this.clearFeedback();
     this.sendingOrder = true;
-    this.http.post<{ ok: boolean; to: string; itemCount: number; order?: SupplierOrder }>(this.api('/orders/send-email'), {
+    this.http.post<{ ok: boolean; to: string; itemCount: number; sentCopy?: { status: string; warning?: string }; order?: SupplierOrder }>(this.api('/orders/send-email'), {
       supplierId: supplier.id,
       message: this.orderMessage,
       items,
     }).subscribe({
       next: (res) => {
         this.sendingOrder = false;
-        this.message = `Ordine inviato a ${res.to}: ${res.itemCount} prodotti.`;
+        this.message = `Ordine inviato a ${res.to}: ${res.itemCount} prodotti.` + (res.sentCopy?.status === 'pending' ? ` ${res.sentCopy.warning || 'Copia in Posta inviata in attesa di recupero.'}` : '');
         this.clearOrderSelection();
         this.supplierOrderView = 'list';
         this.navigateEntityView('list');
@@ -2710,6 +2712,7 @@ export class InternalWarehouseComponent implements OnInit, OnDestroy {
   }
 
   editProduct(product: WarehouseProduct): void {
+    this.activeProductEditor = 'product';
     this.productForm = {
       id: product.id,
       name: product.name,
@@ -3410,6 +3413,7 @@ export class InternalWarehouseComponent implements OnInit, OnDestroy {
   }
 
   editCategory(category: WarehouseCategory): void {
+    this.activeProductEditor = 'category';
     this.categoryForm = {
       id: category.id,
       name: category.name,

@@ -10,6 +10,7 @@ import { GlobalService } from '../../service/global.service';
   styleUrls: ['./gestione-assenze.component.css'],
 })
 export class GestioneAssenzeComponent implements OnInit {
+  readonly sharedEditor = 'gestione-assenze';
   employeeId!: number;
   assenze: any[] = [];
   nuovaAssenza = {

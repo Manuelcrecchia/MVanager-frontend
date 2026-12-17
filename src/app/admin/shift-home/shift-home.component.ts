@@ -54,6 +54,7 @@ export class ShiftHomeComponent implements OnInit, OnDestroy {
 
   readonly realtimeResources = ["shifts","appointments","employees"];
   refreshRealtimeData(): void | boolean | Promise<void | boolean> {
+    if (this.isSaving) return false;
     this.loadShifts(true);
   }
   trackStableInteractiveItem(index: number, item: any): string | number {
@@ -383,16 +384,25 @@ export class ShiftHomeComponent implements OnInit, OnDestroy {
     return `${m} minuti`;
   }
 
-loadShifts(silent = false): void {
+  private shiftRequest = 0;
+  loadShifts(silent = false): void {
+    const request = ++this.shiftRequest;
     const dateStr = this.formatDate(this.selectedDate);
 
     this.http
       .get<any[]>(`${this.globalService.url}shifts/byDate/${dateStr}`)
       .subscribe({
         next: (data: any[]) => {
-          if (dateStr !== this.formatDate(this.selectedDate)) return;
+          if (request !== this.shiftRequest || dateStr !== this.formatDate(this.selectedDate)) return;
           const shiftsArray = Array.isArray(data) ? data : [];
 
+          // Preserve only checkboxes the operator actually edited.
+          const local = new Map<number, boolean>();
+          if (silent) for (const name of this.groupedKeys()) {
+            const id = this.getEmpId(name);
+            const selected = this.selectedEmployees.includes(id);
+            if (selected !== this.isEmployeePublished(id)) local.set(id, selected);
+          }
           this.shifts = shiftsArray;
           this.groupedByEmployee = this.organizeByEmployee(shiftsArray);
 
@@ -400,13 +410,12 @@ loadShifts(silent = false): void {
             .map((name) => this.getEmpId(name))
             .filter((id) => id > 0);
 
-          this.selectedEmployees = silent
-            ? this.selectedEmployees.filter((id) => allIds.includes(id))
-            : allIds.filter((id) => this.isEmployeePublished(id));
+          this.selectedEmployees = allIds.filter(id => local.get(id) ?? this.isEmployeePublished(id));
 
           this.updateSelectAllState();
         },
         error: (err) => {
+          if (silent || request !== this.shiftRequest) return;
           console.error('Errore caricamento turni:', err);
           alert('Errore nel caricamento dei turni');
         },

@@ -6,7 +6,8 @@
     </div>
   </header>
   <div class="container">
-    <p class="page-intro">Configura il mittente e la connessione SMTP per ogni funzione. Se usi l’email predefinita, MVanager mantiene l’invio già impostato.</p>
+    <p class="page-intro">Configura il mittente e le connessioni email per ogni funzione. Le copie vengono salvate nella Posta inviata della casella mittente. Se usi l’email predefinita, MVanager mantiene l’invio già impostato.</p>
+    <p role="status">{{ copyStatus }}</p>
     <p *ngIf="loading" role="status">Caricamento...</p>
     <div *ngIf="loadError" class="load-error" role="alert">
       <p>{{ loadError }}</p>
@@ -52,13 +53,19 @@
                 <option [ngValue]="true">SSL/TLS (di solito porta 465)</option>
               </select>
             </label>
+            <label>Server IMAP per la Posta inviata
+              <input class="form-control" name="imapHost" maxlength="255" [(ngModel)]="section.form.imapHost" placeholder="Automatico per Aruba" />
+              <small>Per altri provider indica il server IMAP. Si usano username e password della casella SMTP.</small>
+            </label>
+            <label>Porta IMAP <input class="form-control" name="imapPort" type="number" required min="1" max="65535" step="1" [(ngModel)]="section.form.imapPort" /></label>
+            <label>Sicurezza IMAP <select class="form-control" name="imapSecure" [(ngModel)]="section.form.imapSecure"><option [ngValue]="true">SSL/TLS</option><option [ngValue]="false">STARTTLS obbligatorio</option></select></label>
           </div>
           <div class="panel-actions">
             <button class="btn btn-primary btn-round" type="submit" [disabled]="smtpForm.invalid || !!section.busy">
               {{ section.busy === 'save' ? 'Salvataggio...' : 'Salva configurazione' }}
             </button>
             <button class="btn btn-glass btn-round" type="button" *ngIf="!section.form.useDefault" [disabled]="smtpForm.invalid || !!section.busy" (click)="test(section)">
-              {{ section.busy === 'test' ? 'Test in corso...' : 'Test connessione SMTP' }}
+              {{ section.busy === 'test' ? 'Test in corso...' : 'Test SMTP e IMAP' }}
             </button>
           </div>
         </fieldset>

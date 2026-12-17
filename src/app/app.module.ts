@@ -15,6 +15,7 @@ import { LinkedFieldsComponent } from './admin/linked-fields.component';
 import { OfflineFieldDraftDirective } from './offline/offline-field-draft.directive';
 import { MappedAmountDirective } from './shared/mapped-amount.directive';
 import { OFFLINE_SESSION } from './offline/offline.service';
+import { SharedEditingComponent } from './collaboration/shared-editing.component';
 import { OfflineStatusComponent } from './offline/offline-status.component';
 import { TenantService } from './service/tenant.service';
 import { ErrorHandler, NgModule, CUSTOM_ELEMENTS_SCHEMA } from '@angular/core';
@@ -230,6 +231,7 @@ registerLocaleData(localeIt);
     CommandTooltipDirective,
     LinkedFieldsComponent,
     OfflineStatusComponent,
+    SharedEditingComponent,
     OfflineFieldDraftDirective,
     MappedAmountDirective,
     BrowserModule,

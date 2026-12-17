@@ -1,7 +1,7 @@
 import { decodeListArray } from '../../shared/mapped-list-value';
 import { fillMappedCustomerProvince } from '../../shared/italian-municipalities/mapped-customer-province';
 import { buildMappedFieldRows, MappedFieldRow, trackByMappedFieldRow, isLinkedFieldRow } from '../mapped-field-layout';
-import { Component, HostListener } from '@angular/core';
+import { Component, HostListener, ViewChild } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { HttpClient } from '@angular/common/http';
 import { Location } from '@angular/common';
@@ -22,6 +22,8 @@ import {
   styleUrl: './edit-customer.component.css',
 })
 export class EditCustomerComponent {
+  readonly sharedEditor = 'edit-customer';
+  @ViewChild('registerSettings') registerSettings?: import('../customer-work-register-settings.component').CustomerWorkRegisterSettingsComponent;
   saving = false;
   loadingCustomer = false;
   customerLoadError = '';

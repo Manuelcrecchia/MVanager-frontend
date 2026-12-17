@@ -107,9 +107,26 @@ export class HomeAdminComponent implements OnInit, OnDestroy {
   }
 
   readonly realtimeResources = ["customer_tickets","quotes","customers","employees","employee_contracts","candidates","deadlines","email","internal_warehouse","material_orders","leave_requests","todos","invoices","accounting"];
-  refreshRealtimeData(): void | boolean | Promise<void | boolean> {
-    this.loadWorkplaceIssues();this.loadCustomerTicketSummary();
-    this.loadActiveCandidatesCount(); this.loadDeadlineSummary(); this.loadPendingQuoteReviews(); this.loadUnsentInvoiceCount(); this.loadPendingEmployeeContractReviews(); this.loadEmailUnreadSummary(); this.loadInternalWarehouseSummary();
+  readonly realtimeIncludeOwnChanges = true;
+  refreshRealtimeData(resources?: ReadonlySet<string>): void {
+    if (this.global.consultationOnly) return;
+    const all = !resources || resources.has('application');
+    const changed = (...names: string[]) => all || names.some(name => resources?.has(name));
+    // Ticket and warehouse badges already listen to ordinary events locally.
+    if (all) {
+      this.loadCustomerTicketSummary();
+      this.loadInternalWarehouseSummary();
+      this.loadPendingCustomerArchiveReminders();
+    }
+    if (changed('customers')) this.loadWorkplaceIssues();
+    if (changed('candidates')) this.loadActiveCandidatesCount();
+    if (changed('deadlines', 'employees', 'customers')) this.loadDeadlineSummary();
+    if (changed('quotes')) this.loadPendingQuoteReviews();
+    if (changed('invoices', 'accounting')) this.loadUnsentInvoiceCount();
+    if (changed('employee_contracts')) this.loadPendingEmployeeContractReviews();
+    if (changed('email')) this.loadEmailUnreadSummary();
+    if (changed('leave_requests')) this.checkPermessiInAttesa();
+    if (changed('todos') && this.canUseTodoView()) this.loadAdminTodos();
   }
   private quoteAcceptanceSubscription?: Subscription;
   private employeeContractSubscription?: Subscription;
@@ -117,7 +134,6 @@ export class HomeAdminComponent implements OnInit, OnDestroy {
   private customerTicketSubscription?: Subscription;
   private routerEventsSubscription?: Subscription;
   private deadlineSummarySubscription?: Subscription;
-  private adminTodoSubscription?: Subscription;
   private internalWarehouseSummarySubscription?: Subscription;
   private emailUnreadIntervalId?: ReturnType<typeof setInterval>;
   private internalWarehouseSummaryIntervalId?: ReturnType<typeof setInterval>;
@@ -232,7 +248,8 @@ export class HomeAdminComponent implements OnInit, OnDestroy {
   private dismissedEmailHealthIssueKey = '';
   private emailHealthRefreshRunning = false;
   private customerArchiveReminderQueue: CustomerArchiveReminder[] = [];
-  private customerArchiveReminderOpen = false;
+  private activeArchiveReminderId?: number;
+  private reminderRequest = 0;
 
   ngOnInit(): void {
     this.updateDesktopHomeState();
@@ -272,9 +289,6 @@ export class HomeAdminComponent implements OnInit, OnDestroy {
     this.bindEmployeeContractUpdates();
     this.bindCustomerArchiveReminderUpdates();
     this.bindInternalWarehouseSummaryUpdates();
-    if (this.canUseTodoView()) {
-      this.bindAdminTodoUpdates();
-    }
     this.bindEmailUnreadPolling();
   }
 
@@ -283,9 +297,9 @@ export class HomeAdminComponent implements OnInit, OnDestroy {
     this.quoteAcceptanceSubscription?.unsubscribe();
     this.employeeContractSubscription?.unsubscribe();
     this.customerArchiveReminderSubscription?.unsubscribe();
+    ++this.reminderRequest;
     this.routerEventsSubscription?.unsubscribe();
     this.deadlineSummarySubscription?.unsubscribe();
-    this.adminTodoSubscription?.unsubscribe();
     this.internalWarehouseSummarySubscription?.unsubscribe();
     if (this.emailUnreadIntervalId) {
       clearInterval(this.emailUnreadIntervalId);
@@ -634,7 +648,6 @@ export class HomeAdminComponent implements OnInit, OnDestroy {
       .subscribe((change) => {
         const update: any = change.metadata || {};
         if (!update.kind) return;
-        this.loadPendingQuoteReviews();
 
         const numeroPreventivo = update?.numeroPreventivo || '';
         if (update?.kind === 'accepted') {
@@ -663,7 +676,6 @@ export class HomeAdminComponent implements OnInit, OnDestroy {
       .subscribe((change) => {
         const update: any = change.metadata || {};
         if (!update.kind) return;
-        this.loadPendingEmployeeContractReviews();
 
         const contractNumber = update?.contractNumber || '';
         if (update?.kind === 'accepted') {
@@ -688,32 +700,25 @@ export class HomeAdminComponent implements OnInit, OnDestroy {
     this.customerArchiveReminderSubscription = this.socketService
       .onResourceChanges('customers')
       .subscribe((change) => {
-        this.loadWorkplaceIssues();
-        const update: any = change.metadata || {};
-        if (update?.kind === 'resolved') {
-          const notificationId = Number(update?.notificationId);
-          const numeroCliente = String(update?.numeroCliente || '').trim();
-          this.customerArchiveReminderQueue = this.customerArchiveReminderQueue.filter((item) =>
-            item.notificationId !== notificationId && item.numeroCliente !== numeroCliente,
-          );
-          return;
+        if (change.action?.startsWith('archive_reminder_') || change.metadata?.['notificationId']) {
+          this.loadPendingCustomerArchiveReminders();
         }
-        if (update?.kind !== 'created') return;
-        this.enqueueCustomerArchiveReminder({
-          notificationId: Number(update?.notificationId),
-          numeroCliente: String(update?.numeroCliente || '').trim(),
-          clienteNome: String(update?.clienteNome || '').trim(),
-        });
       });
   }
 
   private loadPendingCustomerArchiveReminders(): void {
     if (!this.canUsePermission('CUSTOMERS_MANAGE')) return;
+    const request = ++this.reminderRequest;
+    const token = this.global.token;
     this.http.get<CustomerArchiveReminder[]>(
       this.global.url + 'admin/notifications/archive-reminders/pending',
       { headers: this.global.headers },
     ).subscribe({
-      next: (rows) => (rows || []).forEach((row) => this.enqueueCustomerArchiveReminder(row)),
+      next: (rows) => {
+        if (request !== this.reminderRequest || token !== this.global.token) return;
+        this.customerArchiveReminderQueue = [];
+        (rows || []).forEach(row => this.enqueueCustomerArchiveReminder(row));
+      },
       error: (err) => console.error('Errore caricamento reminder archiviazione clienti:', err),
     });
   }
@@ -721,7 +726,7 @@ export class HomeAdminComponent implements OnInit, OnDestroy {
   private enqueueCustomerArchiveReminder(reminder: CustomerArchiveReminder): void {
     const notificationId = Number(reminder?.notificationId);
     const numeroCliente = String(reminder?.numeroCliente || '').trim();
-    if (!notificationId || !numeroCliente) return;
+    if (!notificationId || !numeroCliente || notificationId === this.activeArchiveReminderId) return;
     const duplicate = this.customerArchiveReminderQueue.some((item) =>
       item.notificationId === notificationId || item.numeroCliente === numeroCliente,
     );
@@ -736,11 +741,11 @@ export class HomeAdminComponent implements OnInit, OnDestroy {
   }
 
   private async showNextCustomerArchiveReminder(): Promise<void> {
-    if (this.customerArchiveReminderOpen) return;
+    if (this.activeArchiveReminderId) return;
     const reminder = this.customerArchiveReminderQueue.shift();
     if (!reminder) return;
 
-    this.customerArchiveReminderOpen = true;
+    this.activeArchiveReminderId = reminder.notificationId;
     const customerLabel = reminder.clienteNome
       ? `${reminder.clienteNome} (#${this.global.customerNumber(reminder.numeroCliente)})`
       : `#${this.global.customerNumber(reminder.numeroCliente)}`;
@@ -765,7 +770,7 @@ export class HomeAdminComponent implements OnInit, OnDestroy {
     } catch (err) {
       this.popup.showHttpError(err, 'Impossibile gestire il promemoria del cliente.');
     } finally {
-      this.customerArchiveReminderOpen = false;
+      this.activeArchiveReminderId = undefined;
       void this.showNextCustomerArchiveReminder();
     }
   }
@@ -1756,33 +1761,6 @@ export class HomeAdminComponent implements OnInit, OnDestroy {
           console.error('Errore eliminazione todo admin:', err);
           this.todoError = 'Non riesco a eliminare questa attività.';
         },
-      });
-  }
-
-  private bindAdminTodoUpdates(): void {
-    if (this.adminTodoSubscription || !this.canUseTodoView()) {
-      return;
-    }
-
-    this.adminTodoSubscription = this.socketService
-      .onResourceChanges('todos')
-      .subscribe((change) => {
-        const update: any = { action: change.action, ...(change.metadata || {}) };
-        if (update?.tenantId && update.tenantId !== this.tenantService.tenant) {
-          return;
-        }
-
-        const todo = update?.todo as AdminTodo | null;
-        if (!todo?.id) {
-          return;
-        }
-
-        if (update.action === 'deleted') {
-          this.adminTodos = this.adminTodos.filter((item) => item.id !== todo.id);
-          return;
-        }
-
-        this.upsertAdminTodo(todo);
       });
   }
 

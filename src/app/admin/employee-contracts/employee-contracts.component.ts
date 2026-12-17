@@ -97,6 +97,7 @@ function contractFieldKey(field: Partial<TenantFieldMappingFieldConfig> | null |
   styleUrls: ['./employee-contracts.component.css'],
 })
 export class EmployeeContractsComponent implements OnInit {
+  readonly sharedEditor = 'employee-contracts';
 
   readonly realtimeResources = ["employee_contracts"];
   refreshRealtimeData(): void | boolean | Promise<void | boolean> {

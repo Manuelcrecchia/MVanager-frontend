@@ -1,12 +1,7 @@
-const STORAGE_KEY = 'mv_realtime_client_id';
+// A duplicated tab inherits sessionStorage. Each running document needs its
+// own id, shared only by its HTTP interceptor and its socket.
+const clientId = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+  ? crypto.randomUUID()
+  : `mv-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 
-export function getRealtimeClientId(): string {
-  const storage = typeof sessionStorage !== 'undefined' ? sessionStorage : null;
-  const saved = storage?.getItem(STORAGE_KEY)?.trim();
-  if (saved) return saved;
-  const created = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-    ? crypto.randomUUID()
-    : `mv-${Date.now()}-${Math.random().toString(36).slice(2)}`;
-  storage?.setItem(STORAGE_KEY, created);
-  return created;
-}
+export function getRealtimeClientId(): string { return clientId; }

@@ -2,7 +2,7 @@ import { decodeListArray } from '../../shared/mapped-list-value';
 import { buildMappedFieldRows, MappedFieldRow, trackByMappedFieldRow, isLinkedFieldRow } from '../mapped-field-layout';
 import { OfflineService, isOfflinePending } from '../../offline/offline.service';
 import { watchDraft, DraftHandle } from '../../offline/offline-draft';
-import { Subscription } from 'rxjs';
+import { firstValueFrom, Subscription } from 'rxjs';
 import { HttpClient } from '@angular/common/http';
 import { Component, HostListener } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -46,6 +46,7 @@ interface QuoteFieldSection {
   styleUrls: ['./edit-quote.component.css'],
 })
 export class EditQuoteComponent {
+  readonly sharedEditor = 'edit-quote';
   quoteRooms: QuoteRoom[] = [];
   quotePhrases: QuotePhrase[] = [];
   selectedObjectPhraseByRow: Record<string, number | null> = {};
@@ -195,6 +196,37 @@ export class EditQuoteComponent {
         this.loadError = 'Seleziona il preventivo da modificare.';
       }
     }).catch(() => { if (!this.destroyed) { this.isLoading = false; this.loadError = 'Impossibile caricare la configurazione. Riprova.'; } });
+  }
+
+  // Advance the optimistic HTTP revision only when the just-saved server
+  // record matches the shared form. Never clear a newer, private or queued edit.
+  async acceptSharedSave(): Promise<boolean> {
+    if (this.destroyed || this.isSaving || this.pendingSave || this.draftConflict || !this.draft) return false;
+    const model = this.quoteModelService as any;
+    const numeroPreventivo = model.numeroPreventivo;
+    const snapshot = JSON.stringify(model);
+    const result = await firstValueFrom(this.http.post<any[]>(this.globalService.url + 'quotes/getQuote',
+      {numeroPreventivo}, {headers:this.globalService.headers}));
+    const saved = result?.[0];
+    if (!saved || this.destroyed || this.isSaving || this.pendingSave || this.draftConflict ||
+        String(saved.numeroPreventivo) !== String(numeroPreventivo) || JSON.stringify(model) !== snapshot ||
+        Number(saved.offlineRevision) <= Number(model.offlineRevision)) return false;
+    const same = (v: any) => typeof v === 'object' && v !== null ? JSON.stringify(v) : String(v ?? '');
+    const keys = ['tipoPreventivo','billingAddressSource', ...this.visibleQuoteFields.map(f => f.dbColumn)];
+    if (keys.some(key => same(saved[key]) !== same(model[key]))) return false;
+    model.offlineRevision = saved.offlineRevision;
+    model.updatedAt = saved.updatedAt;
+    const draft = this.draft;
+    this.draft = undefined;
+    const clean = JSON.stringify(model);
+    try { await draft.clear(); }
+    finally {
+      if (!this.destroyed && !this.isSaving) {
+        this.protectDraft();
+        if (JSON.stringify(model) !== clean) (this.draft as DraftHandle | undefined)?.flush();
+      }
+    }
+    return true;
   }
 
   private caricaPreventivoFromDb(numeroPreventivo: string): void {

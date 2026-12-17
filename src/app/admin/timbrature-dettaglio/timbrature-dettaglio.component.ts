@@ -10,6 +10,7 @@ import { PopupServiceService } from '../../componenti/popup/popup-service.servic
   styleUrls: ['./timbrature-dettaglio.component.css'],
 })
 export class TimbratureDettaglioComponent implements OnInit {
+  readonly sharedEditor = 'timbrature-dettaglio';
 
   readonly realtimeResources = ["stamping","attendance"];
   refreshRealtimeData(): void | boolean | Promise<void | boolean> {

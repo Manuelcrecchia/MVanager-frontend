@@ -45,6 +45,7 @@ interface ResourceCategory {
   styleUrls: ['./vehicles-settings.component.css'],
 })
 export class VehiclesSettingsComponent implements OnInit {
+  readonly sharedEditor = 'vehicles-settings';
 
   readonly realtimeResources = ["vehicles","equipment"];
   refreshRealtimeData(): void | boolean | Promise<void | boolean> {

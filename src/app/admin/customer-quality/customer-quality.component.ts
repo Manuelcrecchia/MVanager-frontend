@@ -22,6 +22,7 @@ function createWorkReference(): string {
 
 @Component({ selector: 'app-customer-quality', standalone: true, imports: [CommonModule, FormsModule, RouterModule, BadgePriorityDirective], templateUrl: './customer-quality.component.html', styleUrls: ['./customer-quality.component.css'] })
 export class CustomerQualityComponent implements OnInit, OnDestroy {
+  readonly sharedEditor = 'customer-quality';
   readonly realtimeResources = ['work_completion'];
   numeroCliente = '';
   kind: 'work_completion' | 'quality_control' = 'work_completion';
@@ -58,7 +59,7 @@ export class CustomerQualityComponent implements OnInit, OnDestroy {
   constructor(private http: HttpClient, private route: ActivatedRoute, public global: GlobalService, private popup: PopupServiceService) {}
   ngOnInit() { this.numeroCliente = this.route.snapshot.paramMap.get('numeroCliente') || ''; this.kind = this.route.snapshot.data['qualityKind'] || 'work_completion'; this.categoryKey = this.route.snapshot.queryParamMap.get('category') || ''; this.appointmentId=this.route.snapshot.queryParamMap.get('appointment')||''; const tab=this.route.snapshot.queryParamMap.get('tab');if(tab==='history'||tab==='settings')this.tab=tab;this.openFromReport=this.route.snapshot.queryParamMap.get('open')==='1';this.initialTaskId=Number(this.route.snapshot.queryParamMap.get('task'))||null; this.load(); }
   ngOnDestroy() { this.clearPhotos(); }
-  refreshRealtimeData() { if (!this.showForm && !this.busy) this.load(); }
+  refreshRealtimeData(): boolean | void { if (this.showForm || this.busy || this.loading) return false; this.load(); }
   get internal() { return this.kind === 'quality_control'; }
   get canManage() { return this.data?.customer?.active !== false && this.global.hasPermission(this.internal ? 'QUALITY_CONTROL_MANAGE' : 'WORK_COMPLETION_MANAGE'); }
   get category(): any { const category = this.data?.categories?.find((c: any) => c.key === this.categoryKey); return this.editingControl ? {...category,qualityControl:this.editingControl.config} : category; }

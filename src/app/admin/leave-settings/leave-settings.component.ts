@@ -8,15 +8,26 @@ import { Router } from '@angular/router';
   styleUrls: ['./leave-settings.component.css'],
 })
 export class LeaveSettingsComponent implements OnInit {
+  readonly sharedEditor = 'leave-settings';
   limit: number = 0;
   message: string = '';
 
   constructor(private http: HttpClient, private global: GlobalService,private router: Router,) {}
 
-  ngOnInit(): void {
+  readonly realtimeResources = ['settings'];
+  limitReady = false;
+  private savedLimit = 0;
+  refreshRealtimeData(): boolean | void {
+    if (this.limit !== this.savedLimit) return false;
+    this.loadLimit();
+  }
+  ngOnInit(): void { this.loadLimit(); }
+  private loadLimit(): void {
+    const initial = this.limit;
     this.http.get(`${this.global.url}admin/settings/leave-limit`).subscribe({
       next: (res: any) => {
-        this.limit = res.leaveLimitDays ?? 0;
+        this.limitReady = true;
+        if (this.limit === initial) this.savedLimit = this.limit = res.leaveLimitDays ?? 0;
       },
       error: (err) => {
         console.error('Errore caricamento impostazioni ferie:', err);
@@ -26,12 +37,13 @@ export class LeaveSettingsComponent implements OnInit {
   }
 
   saveLimit(): void {
+    const value = this.limit;
     this.http
       .post(`${this.global.url}admin/settings/leave-limit`, {
         leaveLimitDays: this.limit,
       })
       .subscribe({
-        next: (res: any) => (this.message = res.message),
+        next: (res: any) => { this.savedLimit = value; this.message = res.message; },
         error: () =>
           (this.message = 'Errore durante il salvataggio delle impostazioni.'),
       });

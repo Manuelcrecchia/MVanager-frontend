@@ -750,7 +750,7 @@
             </div>
             <section
               class="customer-asset-detail-block"
-              *ngFor="let asset of typeGroup.assets"
+              *ngFor="let asset of typeGroup.assets; trackBy: trackStableInteractiveItem"
               [class.is-open]="isCustomerAssetExpanded(asset)"
             >
               <div class="customer-asset-detail-head">
@@ -867,7 +867,7 @@
 
     <ng-template #folderList let-folders>
     <div class="folder-list">
-      <section class="folder-block" *ngFor="let folder of folders">
+      <section class="folder-block" *ngFor="let folder of folders; trackBy: trackFolder">
         <div class="folder-head">
           <div>
             <div class="folder-title-row">
@@ -894,7 +894,7 @@
         <div class="deadline-list" *ngIf="folder.deadlines.length > 0">
           <article
             class="deadline-item"
-            *ngFor="let deadline of folder.deadlines"
+            *ngFor="let deadline of folder.deadlines; trackBy: trackStableInteractiveItem"
             [attr.data-deadline-id]="deadline.id"
             [class.deadline-item-selected]="isDeadlineSelected(deadline)"
           >

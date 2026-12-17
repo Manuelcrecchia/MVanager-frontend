@@ -9,7 +9,6 @@ import { VehicleAssignDialogComponent } from '../vehicle-assign-dialog/vehicle-a
 import { EquipmentAssignDialogComponent } from '../equipment-assign-dialog/equipment-assign-dialog.component';
 import { GlobalService } from '../../service/global.service';
 import { CdkDragDrop, moveItemInArray } from '@angular/cdk/drag-drop';
-import { SocketService } from '../../service/soket.service';
 import { TenantService } from '../../service/tenant.service';
 import { PopupServiceService } from '../../componenti/popup/popup-service.service';
 
@@ -33,6 +32,7 @@ interface ExtraShiftCustomerOption {
   styleUrls: ['./create-shift.component.css'],
 })
 export class CreateShiftComponent implements OnInit, OnDestroy {
+  readonly sharedEditor = 'create-shift';
   trackCalendarWeek(index: number, week: Date[]): number {
     return week?.[0]?.getTime() ?? index;
   }
@@ -110,7 +110,7 @@ export class CreateShiftComponent implements OnInit, OnDestroy {
   private pendingSave?: { id: string; date: string; snapshot: string; draft?: DraftHandle };
   saveStatus = '';
   private shiftVersion = '';
-  readonly realtimeResources = ['shifts'];
+  readonly realtimeResources = ['shifts', 'appointments', 'employees', 'customers', 'vehicles', 'equipment'];
   private calendarAppointments: any[] = [];
   private savedShiftSignature = '';
   private realtimeRead?: Promise<boolean>;
@@ -127,7 +127,6 @@ export class CreateShiftComponent implements OnInit, OnDestroy {
     private router: Router,
     private dialog: MatDialog,
     public globalService: GlobalService,
-    private socketService: SocketService,
     public tenantService: TenantService,
     private appDialog: PopupServiceService,
     private offline: OfflineService,
@@ -143,6 +142,11 @@ export class CreateShiftComponent implements OnInit, OnDestroy {
     this.loadEquipmentTargetsCache();
     this.loadExtraCustomerOptions();
 
+    this.loadEmployees();
+    this.showPreviousWeekShifts();
+  }
+
+  private loadEmployees(): void {
     this.http
       .get<any[]>(this.globalService.url + 'employees/getAll')
       .subscribe({
@@ -152,8 +156,6 @@ export class CreateShiftComponent implements OnInit, OnDestroy {
           alert('Errore durante il caricamento dei dipendenti');
         },
       });
-
-    this.showPreviousWeekShifts();
   }
 
   ngOnDestroy(): void {
@@ -175,20 +177,29 @@ export class CreateShiftComponent implements OnInit, OnDestroy {
     }));
   }
 
-  async refreshRealtimeData(): Promise<boolean> {
+  async refreshRealtimeData(resources?: ReadonlySet<string>): Promise<boolean> {
     if (this.isSaving || this.loading || this.dialog?.openDialogs?.length || this.pendingSave || this.pendingDeletion || !this.shiftVersion || !this.shiftDraft) return false;
     await this.shiftDraft.ready;
     if (this.shiftStateSignature() !== this.savedShiftSignature) return false;
     if (this.realtimeRead) return this.realtimeRead;
     const day = this.formatDate(this.selectedDate), requestId = this.appointmentsRequest;
     this.realtimeRead = (async () => {
+      const changed = (resource: string) => resources?.has(resource) || resources?.has('application');
+      if (changed('employees')) this.loadEmployees();
+      if (changed('customers')) this.loadExtraCustomerOptions();
+      if (changed('vehicles')) this.loadVehiclesCache();
+      if (changed('equipment')) this.loadEquipmentTargetsCache();
+      const calendar = changed('appointments')
+        ? await firstValueFrom(this.http.post<any[]>(this.globalService.url + 'appointments/byDate', { date: day }))
+        : null;
       const response = await firstValueFrom(this.http.get<any[]>(this.globalService.url + `shifts/byDate/${day}`, { observe: 'response' }));
       if (requestId !== this.appointmentsRequest || day !== this.formatDate(this.selectedDate)) return true;
       // Never let a read started before the user typed replace those new edits.
       if (this.isSaving || this.dialog?.openDialogs?.length || this.pendingDeletion || this.shiftStateSignature() !== this.savedShiftSignature) return false;
       const version = response.headers.get('X-MV-Shift-Version');
       if (!version || response.headers.has('X-MV-Offline-Cache')) return false;
-      if (version === this.shiftVersion) return true;
+      if (calendar) this.calendarAppointments = this.prepareAppointments(calendar);
+      else if (version === this.shiftVersion) return true;
       this.appointments = this.calendarAppointments.map(app => ({ ...app, sortOrderByEmployee: { ...app.sortOrderByEmployee } }));
       this.resetShiftAssignments();
       this.shiftVersion = version;
@@ -312,12 +323,6 @@ export class CreateShiftComponent implements OnInit, OnDestroy {
     app.duration = Math.max(0, Math.min(480, app.duration + delta));
     app.durationDisplay = this.formatDuration(app.duration);
     this.scheduleAutosave(app);
-
-    this.socketService.emitUpdate({
-      type: 'changeDuration',
-      date: this.formatDate(this.selectedDate),
-      data: { id: app.id, duration: app.duration },
-    });
   }
 
   applyDuration(app: any) {
@@ -652,12 +657,6 @@ export class CreateShiftComponent implements OnInit, OnDestroy {
     this.appointments.forEach((a, i) => (a.generalOrder = i));
     this.appointments = [...this.appointments];
     this.scheduleAutosave(this.appointments[0]);
-
-    this.socketService.emitUpdate({
-      type: 'reorderGeneral',
-      date: this.formatDate(this.selectedDate),
-      data: this.appointments.map((a, i) => ({ id: a.id, order: i })),
-    });
   }
 
   dropForEmployee(event: CdkDragDrop<any[]>, empId: number) {
@@ -689,15 +688,6 @@ export class CreateShiftComponent implements OnInit, OnDestroy {
 
     this.employeeList = [...this.employeeList];
     this.scheduleAutosave(event.container.data[0]);
-
-    this.socketService.emitUpdate({
-      type: 'reorderEmployee',
-      date: this.formatDate(this.selectedDate),
-      data: {
-        empId,
-        jobs: event.container.data.map((j, i) => ({ id: j.id, order: i })),
-      },
-    });
   }
 
   onTitleChange(app: any, value: string) {
@@ -711,12 +701,6 @@ export class CreateShiftComponent implements OnInit, OnDestroy {
     }
     if (app.isExtra) app.extraCustomerAutocompleteOpen = true;
     this.scheduleAutosave(app);
-
-    this.socketService.emitUpdate({
-      type: 'updateTitle',
-      date: this.formatDate(this.selectedDate),
-      data: { id: app.id, title: value },
-    });
   }
 
   onExtraCustomerFocus(app: any): void {
@@ -805,36 +789,18 @@ export class CreateShiftComponent implements OnInit, OnDestroy {
   onDescriptionChange(app: any, value: string) {
     app.description = value;
     this.scheduleAutosave(app);
-
-    this.socketService.emitUpdate({
-      type: 'updateDescription',
-      date: this.formatDate(this.selectedDate),
-      data: { id: app.id, description: value },
-    });
   }
 
   onTimeTextChange(app: any, value: string) {
     const d = this.parseHourInput(value);
     app.startDate = d;
     this.scheduleAutosave(app);
-
-    this.socketService.emitUpdate({
-      type: 'updateStartDate',
-      date: this.formatDate(this.selectedDate),
-      data: { id: app.id, startDate: d },
-    });
   }
 
   onDurationChange(app: any, value: number) {
     app.duration = value;
     app.durationDisplay = this.formatDuration(value);
     this.scheduleAutosave(app);
-
-    this.socketService.emitUpdate({
-      type: 'updateDuration',
-      date: this.formatDate(this.selectedDate),
-      data: { id: app.id, duration: value },
-    });
   }
 
   getCustomerAccessWarning(app: any): string {
@@ -1171,7 +1137,6 @@ Vuoi procedere con il salvataggio dei turni?`,
       return false;
     }
     if (this.formatDate(this.selectedDate) !== date) return false;
-    this.socketService.emitUpdate({ type: 'reload', date });
     this.router.navigate(['/homeAdmin/shifts'], { queryParams: { date } });
     return true;
   }
@@ -1444,6 +1409,64 @@ Vuoi procedere con il salvataggio dei turni?`,
       });
   }
 
+  private prepareAppointments(data: any[]): any[] {
+    let counter = 100000;
+
+    return (Array.isArray(data) ? data : [])
+      .map((a) =>
+        a.isRecurringInstance
+          ? {
+              ...a,
+              id: counter++,
+              originalAppointmentId: a.id,
+              description: a.description || '',
+            }
+          : { ...a },
+      )
+      .filter((a) => this.shouldIncludeAppointment(a))
+      .map((a) => {
+        if (a.startDate && a.startDate !== 'null' && a.startDate !== '') {
+          a.startDate = new Date(a.startDate);
+        } else {
+          a.startDate = null;
+        }
+
+        if (a.endDate && a.endDate !== 'null' && a.endDate !== '') {
+          a.endDate = new Date(a.endDate);
+
+          if (a.startDate && a.endDate) {
+            const diffMinutes = Math.floor(
+              (a.endDate.getTime() - a.startDate.getTime()) / 60000,
+            );
+            a.duration = diffMinutes > 0 ? diffMinutes : 0;
+          }
+        }
+
+        if (typeof a.duration !== 'number') {
+          a.duration = 0;
+        }
+
+        a.durationDisplay = this.formatDuration(a.duration);
+
+        if (typeof a.sortOrderByEmployee === 'string') {
+          try {
+            a.sortOrderByEmployee = JSON.parse(a.sortOrderByEmployee);
+          } catch {
+            a.sortOrderByEmployee = {};
+          }
+        }
+
+        if (
+          !a.sortOrderByEmployee ||
+          typeof a.sortOrderByEmployee !== 'object'
+        ) {
+          a.sortOrderByEmployee = {};
+        }
+
+        return a;
+      });
+  }
+
   loadAppointments(): void {
     if (this.isSaving) return;
     this.shiftDraft?.stop();
@@ -1466,62 +1489,7 @@ Vuoi procedere con il salvataggio dei turni?`,
       .subscribe({
         next: (data) => {
           if (requestId !== this.appointmentsRequest || dateStr !== this.formatDate(this.selectedDate)) return;
-          let counter = 100000;
-
-          this.appointments = (Array.isArray(data) ? data : [])
-            .map((a) =>
-              a.isRecurringInstance
-                ? {
-                    ...a,
-                    id: counter++,
-                    originalAppointmentId: a.id,
-                    description: a.description || '',
-                  }
-                : { ...a },
-            )
-            .filter((a) => this.shouldIncludeAppointment(a))
-            .map((a) => {
-              if (a.startDate && a.startDate !== 'null' && a.startDate !== '') {
-                a.startDate = new Date(a.startDate);
-              } else {
-                a.startDate = null;
-              }
-
-              if (a.endDate && a.endDate !== 'null' && a.endDate !== '') {
-                a.endDate = new Date(a.endDate);
-
-                if (a.startDate && a.endDate) {
-                  const diffMinutes = Math.floor(
-                    (a.endDate.getTime() - a.startDate.getTime()) / 60000,
-                  );
-                  a.duration = diffMinutes > 0 ? diffMinutes : 0;
-                }
-              }
-
-              if (typeof a.duration !== 'number') {
-                a.duration = 0;
-              }
-
-              a.durationDisplay = this.formatDuration(a.duration);
-
-              if (typeof a.sortOrderByEmployee === 'string') {
-                try {
-                  a.sortOrderByEmployee = JSON.parse(a.sortOrderByEmployee);
-                } catch {
-                  a.sortOrderByEmployee = {};
-                }
-              }
-
-              if (
-                !a.sortOrderByEmployee ||
-                typeof a.sortOrderByEmployee !== 'object'
-              ) {
-                a.sortOrderByEmployee = {};
-              }
-
-              return a;
-            });
-
+          this.appointments = this.prepareAppointments(data);
           this.sortAppointments();
           this.calendarAppointments = this.appointments.map(app => ({ ...app, sortOrderByEmployee: { ...app.sortOrderByEmployee } }));
           this.loading = false;
@@ -1870,11 +1838,6 @@ Vuoi procedere con il salvataggio dei turni?`,
         app.employeeDocumentBlocks = result.employeeDocumentBlocks;
         this.scheduleAutosave(app, true);
 
-        this.socketService.emitUpdate({
-          type: 'assignEmployees',
-          date: this.formatDate(this.selectedDate),
-          data: { id: app.id, employees: this.assignedShifts[app.id] },
-        });
 
         if (result.forceConfirmed) {
           app.forceConfirmed = true;
@@ -2009,12 +1972,6 @@ Vuoi procedere con il salvataggio dei turni?`,
     this.appointments.push(newJob);
     this.sortAppointments();
     this.scheduleAutosave(newJob);
-
-    this.socketService.emitUpdate({
-      type: 'addExtra',
-      date: this.formatDate(this.selectedDate),
-      data: newJob,
-    });
   }
 
   get canDeleteShifts(): boolean {
@@ -2031,14 +1988,6 @@ Vuoi procedere con il salvataggio dei turni?`,
     const dateStr = this.formatDate(this.selectedDate);
     const payload: any = { appointmentId: app.appointmentId, data: dateStr };
     if (app.shiftId) payload.shiftId = app.shiftId;
-
-    if (app.isExtra) {
-      this.socketService.emitUpdate({
-        type: 'removeExtra',
-        date: this.formatDate(this.selectedDate),
-        data: { id: app.id },
-      });
-    }
 
     if (app.isExtra && !payload.shiftId) {
       this.appointments = this.appointments.filter((a) => a.id !== app.id);

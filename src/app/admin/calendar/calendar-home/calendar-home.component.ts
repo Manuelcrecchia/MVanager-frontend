@@ -131,6 +131,7 @@ type EditScope = 'single' | 'series';
   styleUrl: './calendar-home.component.css',
 })
 export class CalendarHomeComponent implements OnInit, OnDestroy {
+  readonly sharedEditor = 'calendar-home';
 
   readonly realtimeResources = ["appointments","quotes","customers","shifts"];
   refreshRealtimeData(): void | boolean | Promise<void | boolean> {

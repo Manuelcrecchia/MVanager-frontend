@@ -18,6 +18,7 @@ interface CustomerAssetGroup { id: string; label: string; assets: CustomerAsset[
   styleUrls: ['./customer-assets.component.css'],
 })
 export class CustomerAssetsComponent implements OnInit {
+  readonly sharedEditor = 'customer-assets';
 
   readonly realtimeResources = ["deadlines","customer_asset_interventions","customers"];
   refreshRealtimeData(): void | boolean | Promise<void | boolean> {

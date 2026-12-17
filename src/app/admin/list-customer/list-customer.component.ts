@@ -20,6 +20,7 @@ const customerNameCollator = new Intl.Collator('it', { numeric: true, sensitivit
   styleUrl: './list-customer.component.css',
 })
 export class ListCustomerComponent {
+  readonly sharedEditor = 'list-customer';
   page = 1;
   readonly pageSize = 100;
   totalCustomers = 0;
@@ -105,6 +106,7 @@ export class ListCustomerComponent {
   readonly realtimeHandledLocally = true;
   refreshRealtimeData(): void | boolean | Promise<void | boolean> {
     this.getCustomers(true);
+    this.loadTicketCounts();
   }
   customers: any[] = [];
   customersFrEnd: any[] = [];

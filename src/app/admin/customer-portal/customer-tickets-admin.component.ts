@@ -9,7 +9,10 @@ import {CustomerTicketsComponent} from '../../public/customer-portal/customer-ti
 export class CustomerTicketsAdminComponent {
   readonly realtimeResources=['customer_tickets'];
   @ViewChild(CustomerTicketsComponent) ticketView?:CustomerTicketsComponent;
-  refreshRealtimeData(){if(!this.ticketView?.busy)void this.ticketView?.load();}
+  async refreshRealtimeData(): Promise<boolean | void> {
+    if (!this.ticketView || this.ticketView.busy || this.ticketView.loading) return false;
+    await this.ticketView.refreshAdmin();
+  }
   customerId='';tenant='';constructor(public global:GlobalService,private route:ActivatedRoute,private router:Router){this.route.queryParamMap.subscribe(params=>this.customerId=params.get('customerId')||'');this.tenant=String(global.headers.get('X-Tenant-Id')||'');}
   back(){this.router.navigateByUrl('/homeAdmin');}showAll(){this.router.navigate([], {relativeTo:this.route,queryParams:{}});}
 }

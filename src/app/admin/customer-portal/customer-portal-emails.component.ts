@@ -14,7 +14,7 @@ import {GlobalService} from '../../service/global.service';
   styleUrls:['./customer-portal-emails.component.css']
 })
 export class CustomerPortalEmailsComponent implements OnInit {
-  readonly realtimeResources=['customer_portal_emails'];refreshRealtimeData(){if(!this.busy&&!this.loading)void this.load();}
+  readonly realtimeResources=['customer_portal_emails'];refreshRealtimeData(): boolean | void { if (this.busy || this.loading) return false; void this.load(); }
   rows:any[]=[];status='';busy=false;loading=false;error='';notice='';constructor(private http:HttpClient,public global:GlobalService,private router:Router,private popup:PopupServiceService){}
   private get api(){return this.global.url+'admin/customer-portal/emails';}ngOnInit(){void this.load();}back(){this.router.navigateByUrl('/homeAdmin');}
   statusLabel(v:string){return({pending:'Da confermare',sending:'Invio in corso',sent:'Inviato',failed:'Non riuscito',skipped:'Non inviato'} as any)[v]||v;}

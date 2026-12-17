@@ -10,12 +10,14 @@ interface ManagedCategory { id?: number; name: string; description?: string; cer
 
 @Component({ selector: 'app-category-settings', templateUrl: './category-settings.component.html', styleUrls: ['./category-settings.component.css'] })
 export class CategorySettingsComponent implements OnInit {
+  readonly sharedEditor = 'category-settings';
   readonly realtimeResources = ["deadlines","employees"];
   refreshRealtimeData(): void { this.load(true); }
   selectedType: CategoryType = 'customer';
   categories: ManagedCategory[] = [];
   draft: ManagedCategory = this.emptyDraft();
   editingId: number | null = null;
+  private loadGeneration = 0;
   loading = false;
   saving = false;
   error = '';
@@ -73,17 +75,27 @@ export class CategorySettingsComponent implements OnInit {
   }
 
   select(type: CategoryType): void {
-    if (!this.canManage(type) || type === this.selectedType) return;
+    if (this.saving || !this.canManage(type) || type === this.selectedType) return;
     this.selectedType = type;
+    this.categories = [];
     this.reset();
     this.load();
   }
   load(silent = false): void {
     if (!this.canManage(this.selectedType)) return;
+    const generation = ++this.loadGeneration;
     if (!silent) this.loading = true;
     this.http.get<ManagedCategory[]>(this.global.url + this.endpoint()).subscribe({
-      next: (items) => { this.categories = Array.isArray(items) ? items.map((item) => ({ ...item, certifications: item.certifications || [] })) : []; this.loading = false; },
-      error: () => { this.error = `Impossibile caricare le categorie ${this.title}.`; this.loading = false; },
+      next: (items) => {
+        if (generation !== this.loadGeneration) return;
+        this.categories = Array.isArray(items) ? items.map((item) => ({ ...item, certifications: item.certifications || [] })) : [];
+        this.loading = false;
+      },
+      error: () => {
+        if (generation !== this.loadGeneration) return;
+        this.error = `Impossibile caricare le categorie ${this.title}.`;
+        this.loading = false;
+      },
     });
   }
   addDeadline(): void { this.draft.certifications.push({ title: '', folder: '', remindDays: 30, description: '' }); }

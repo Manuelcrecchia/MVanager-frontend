@@ -1,5 +1,6 @@
-import { fakeAsync, tick } from '@angular/core/testing';
+import { fakeAsync, tick, flushMicrotasks } from '@angular/core/testing';
 import { of, Subject, throwError } from 'rxjs';
+import { CategorySettingsComponent } from './category-settings/category-settings.component';
 import { InvoicesComponent } from './invoices/invoices.component';
 import { InternalDocumentsComponent } from './internal-documents/internal-documents.component';
 import { DocumentManagerComponent } from './document-manager/document-manager.component';
@@ -7,6 +8,21 @@ import { RiepilogoPresenzeEditabileComponent } from './riepilogo-presenze-editab
 import { RiepilogoOreClientiComponent } from './riepilogo-ore-clienti/riepilogo-ore-clienti.component';
 
 describe('Concorrenza nelle sezioni MVanager', () => {
+  it('cambiando tipo elimina le vecchie categorie e ignora risposte tardive',()=>{
+    const responses: Subject<any[]>[]=[];
+    const http={get:()=>{const r=new Subject<any[]>();responses.push(r);return r;}};
+    const c=new CategorySettingsComponent(http as any,{} as any,{hasPermission:()=>true} as any,{} as any);
+    c.ngOnInit();
+    responses[0].next([{id:1,name:'Clienti'}]);
+    c.refreshRealtimeData();
+    c.select('equipment');
+    expect(c.categories).toEqual([]);
+    responses[2].next([{id:2,name:'Attrezzature'}]);
+    responses[1].next([{id:1,name:'Clienti'}]);
+    c.edit(c.categories[0]);
+    expect(c.editingId).toBe(2);
+    expect(c.draft.name).toBe('Attrezzature');
+  });
   function invoice() {
     const detail=new Map<number,Subject<any>>();
     const write=new Subject<any>();
@@ -20,6 +36,28 @@ describe('Concorrenza nelle sezioni MVanager', () => {
     const component:any=new InvoicesComponent(http,{} as any,{navigate:()=>Promise.resolve(true)} as any,{detectChanges:()=>{}} as any,global,{} as any);
     return{component,http,detail,write};
   }
+  it('riapre la scheda del fornitore dal link senza sovrascrivere una modifica o caricare una risposta precedente',()=>{
+    const {component,http}=invoice();
+    const responses: Subject<any[]>[]=[];
+    http.get=()=>{const r=new Subject<any[]>();responses.push(r);return r;};
+    let id=741;
+    component.route={snapshot:{queryParamMap:{get:()=>String(id)}}};
+    component.activeView='suppliers';
+    component.pageMode='detail';
+    component.loadSuppliers();
+    component.saveSupplier();
+    expect(http.post).not.toHaveBeenCalled();
+    id=742;
+    component.loadSuppliers();
+    responses[1].next([{id,name:'Secondo'}]);
+    expect(component.selectedSupplier.name).toBe('Secondo');
+    component.selectedSupplier.name='Bozza';
+    responses[0].next([{id:741,name:'Primo'}]);
+    component.loadSuppliers();
+    responses[2].next([{id,name:'Secondo'}]);
+    expect(component.selectedSupplier.id).toBe(742);
+    expect(component.selectedSupplier.name).toBe('Bozza');
+  });
   it('mantiene la seconda fattura selezionata quando la prima risposta arriva in ritardo',()=>{
     const x=invoice(); x.component.selectInvoice({id:1,status:'draft'});x.component.selectInvoice({id:2,status:'draft'});
     x.detail.get(2)!.next({id:2,status:'draft',customerName:'Seconda',lines:[]});
@@ -43,11 +81,15 @@ describe('Concorrenza nelle sezioni MVanager', () => {
     component.userId='1';component.prefix='customer';component.isCustomer=true;
     return{component,http,responses};
   }
-  it('la risposta di un file precedente non sostituisce il file aperto dopo',()=>{
+  it('la risposta di un file precedente non sostituisce il file aperto dopo',fakeAsync(()=>{
     const x=documents();x.component.selectFile('a.txt');x.component.selectFile('b.txt');
-    const a=new Blob(['A']),b=new Blob(['B']);x.responses[1].next(b);x.responses[0].next(a);
+    const a=new Blob(['A']),b=new Blob(['B']);// The file type check reads a header asynchronously before setting fileBlob.
+    for(const file of [a,b]) spyOn(file,'slice').and.returnValue({arrayBuffer:()=>Promise.resolve(new ArrayBuffer(1))} as Blob);
+    x.responses[1].next(b);flushMicrotasks();
+    expect(x.component.fileBlob).toBe(b);
+    x.responses[0].next(a);flushMicrotasks();
     expect(x.component.currentFilename).toBe('b.txt');expect(x.component.fileBlob).toBe(b);
-  });
+  }));
   it('ignora un vecchio elenco anche tornando alla stessa cartella',()=>{
     const x=documents();x.component.selectedFolder='A';x.component.loadFolders();
     x.component.selectedFolder='B';x.component.loadFolders();x.component.selectedFolder='A';x.component.loadFolders();

@@ -12,13 +12,9 @@ const retainedViews = {
   AddServiceOrderComponent: 'unsaved service-order draft',
   CustomerAssetsGuidedUpdateComponent: 'multi-step draft and uploaded files',
   GestioneTagClienteComponent: 'editable tag layout',
-  SettingsEmployeesComponent: 'employee/category editor; avoid reapplying focused action',
-  EmailSendingSettingsComponent: 'editable transport configuration',
-  NotificationSettingsComponent: 'editable notification preferences',
-  LeaveSettingsComponent: 'editable leave limit',
   CambiapasswordComponent: 'password form',
-  CreateShiftComponent: 'existing granular shift socket handler; preserve planning draft',
   ViewPdfComponent: 'document snapshot; preserve zoom and scroll',
+  CustomerPortalComponent: 'separate customer session, outside the admin channel',
   QuoteAcceptComponent: 'public signature workflow',
   ContractAcceptComponent: 'public signature workflow',
   WorkCompletionAcceptComponent: 'public signature workflow',
@@ -31,6 +27,12 @@ const routing = fs.readFileSync(routingPath, 'utf8');
 const imports = new Map([...routing.matchAll(/import\s*\{\s*(\w+)\s*\}\s*from\s*['"]([^'"]+)/g)]
   .map(([, name, source]) => [name, path.resolve(path.dirname(routingPath), source + '.ts')]));
 const components = new Set([...routing.matchAll(/component:\s*(\w+)/g)].map(match => match[1]));
+const lazy = [...routing.matchAll(/loadComponent:\s*\(\)\s*=>\s*import\(['"]([^'"]+)['"]\)\.then\(\w+\s*=>\s*\w+\.(\w+)\)/g)];
+assert.equal(lazy.length, routing.match(/loadComponent:/g)?.length ?? 0, 'Unresolved lazy route');
+for (const [, source, name] of lazy) {
+  imports.set(name, path.resolve(path.dirname(routingPath), source + '.ts'));
+  components.add(name);
+}
 let live = 0;
 for (const name of components) {
   assert(imports.has(name), `Cannot resolve routed component ${name}`);
@@ -38,6 +40,7 @@ for (const name of components) {
   if (/readonly realtimeResources\s*=/.test(source) && /refreshRealtimeData\(/.test(source)) live++;
   else assert(retainedViews[name], `Missing realtime policy: ${name}`);
 }
+for (const name of Object.keys(retainedViews)) assert(components.has(name), 'Stale policy for ' + name);
 const service = fs.readFileSync('src/app/service/realtime-sync.service.ts', 'utf8');
 assert(!/navigateByUrl|location\.reload|skipLocationChange/.test(service), 'Realtime must not recreate routes');
 console.log(`Realtime coverage: ${components.size} routed components; ${live} in-place handlers; ${components.size - live} explicitly retained draft/public/snapshot views.`);

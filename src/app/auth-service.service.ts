@@ -1,3 +1,4 @@
+import { Subject } from 'rxjs';
 import { Injectable } from '@angular/core';
 import { Router } from '@angular/router';
 import { jwtDecode } from "jwt-decode";
@@ -10,6 +11,7 @@ import { Capacitor } from '@capacitor/core';
   providedIn: 'root'
 })
 export class AuthServiceService {
+  readonly sessionChanges = new Subject<void>();
   private readonly BIOMETRIC_SUPPRESS_KEY = 'mvanager_biometric_suppressed_after_logout';
   private readonly TOKEN_KEY = 'token';
   private readonly USER_CODE_KEY = 'userCode';
@@ -71,6 +73,7 @@ export class AuthServiceService {
       this.clearLogoutTimer();
       this.stopIdleTracking();
     }
+    this.sessionChanges.next();
   }
   get token(): string | null {
     return this._token;
@@ -245,6 +248,7 @@ export class AuthServiceService {
     this.stopIdleTracking();
     this.mobilePush.reset();
     this.postLoginServicesToken = null;
+    this.sessionChanges.next();
   }
 
   initializePostLoginServices(token = this._token, permissions = this._permissions): void {
@@ -334,6 +338,7 @@ export class AuthServiceService {
         this.persistValue(this.TOKEN_KEY, this._token);
         this.setLogoutTimer(remainingTime);
         this.startIdleTracking(false);
+        this.sessionChanges.next();
         if (Capacitor.getPlatform() === 'web') {
           this.initializePostLoginServices(this._token, this._permissions);
         }

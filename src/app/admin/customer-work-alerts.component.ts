@@ -6,6 +6,12 @@ import {HttpClient} from '@angular/common/http';
 import {GlobalService} from '../service/global.service';
 @Component({standalone:true,selector:'app-customer-work-alerts',imports:[CommonModule,FormsModule,RouterLink],templateUrl:'./customer-work-alerts.component.html',styleUrls:['./customer-work-alerts.component.scss']})
 export class CustomerWorkAlertsComponent implements OnInit{
+  readonly sharedEditor = 'customer-work-alerts';
+ readonly realtimeResources = ['work_alerts', 'customers'];
+ refreshRealtimeData(): boolean | void {
+   if (this.saving || this.loading || Object.values(this.histories).some(history => history.loading)) return false;
+   this.refresh();
+ }
  alerts:any[]=[];categories:any[]=[];draft:any=null;editing:number|null=null;enabled=true;saving=false;loading=false;error='';message='';id='';customerName='';
  histories:Record<number,{items:any[];nextBefore:number|null;loading:boolean;error:string}>={};
  openGroups=new Set<number>();openReaders=new Set<number>();pendingGroups=new Set<number>();

@@ -623,8 +623,9 @@ export class EmailHomeComponent implements OnInit, OnDestroy {
 
     if (!this.validateEmailUploads()) return;
     this.sending = true;
-    this.http.post(this.globalService.url + 'admin/email/messages/send', this.buildComposeFormData()).subscribe({
-      next: () => {
+    this.http.post<{sentCopy?: {status: string; warning?: string}}>(this.globalService.url + 'admin/email/messages/send', this.buildComposeFormData()).subscribe({
+      next: (result) => {
+        if (result.sentCopy?.status === 'pending') alert(result.sentCopy.warning || 'Email spedita; copia in Posta inviata in attesa di recupero. Non ripetere l’invio.');
         this.sending = false;
         this.composeOpen = false;
         this.composeDraftId = null;

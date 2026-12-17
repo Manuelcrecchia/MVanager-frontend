@@ -25,6 +25,11 @@ export class NoteUnreadService {
   private pollingSubscription?: Subscription;
   private refreshSubscription?: Subscription;
   private sessionKey = '';
+  private request = 0;
+  private summarySession = '';
+  private currentSession(): string {
+    return this.global.token ? this.tenant.tenant + '|' + this.global.token : '';
+  }
 
   constructor(
     private http: HttpClient,
@@ -35,7 +40,7 @@ export class NoteUnreadService {
 
   start(): void {
     if (!this.global.token) return;
-    const nextSessionKey = `${this.tenant.tenant}|${this.global.token}`;
+    const nextSessionKey = this.currentSession();
     if (this.sessionKey === nextSessionKey) return;
     this.resourceSubscription?.unsubscribe();
     this.connectionSubscription?.unsubscribe();
@@ -53,22 +58,26 @@ export class NoteUnreadService {
     this.connectionSubscription = this.socket.onConnectionState().subscribe((state) => {
       if (state.connected && state.reconnected) this.scheduleRefresh(0);
     });
-    // Se una sospensione supera il recupero Socket.IO, il riepilogo periodico
-    // riallinea comunque il bollino con lo stato persistito nel database.
+    // Recupera anche una variazione avvenuta durante una sospensione del browser.
     this.pollingSubscription = timer(60_000, 60_000).subscribe(() => this.refresh());
   }
 
   private scheduleRefresh(delayMs = 150): void {
+    if (delayMs && this.refreshSubscription && !this.refreshSubscription.closed) return;
     this.refreshSubscription?.unsubscribe();
     this.refreshSubscription = timer(delayMs).subscribe(() => this.refresh());
   }
 
   refresh(): void {
     if (!this.global.token) return;
+    const key = this.currentSession();
+    const request = ++this.request;
     this.http.get<NoteUnreadSummary>(this.global.url + 'admin/note-unread/summary', {
       headers: this.global.headers,
     }).subscribe({
       next: (summary) => {
+        if (request !== this.request || key !== this.currentSession()) return;
+        this.summarySession = key;
         this.summary = this.normalizeSummary(summary);
       },
       error: (error) => {
@@ -79,10 +88,11 @@ export class NoteUnreadService {
 
   count(type: NoteEntityType, entityKey: string | number | null | undefined): number {
     const key = String(entityKey ?? '').trim();
-    return key ? Number(this.summary.byType[type]?.entities?.[key] || 0) : 0;
+    return key && this.summarySession === this.currentSession() ? Number(this.summary.byType[type]?.entities?.[key] || 0) : 0;
   }
 
   typeTotal(type: NoteEntityType): number {
+    if (this.summarySession !== this.currentSession()) return 0;
     return Number(this.summary.byType[type]?.total || 0);
   }
 
@@ -90,6 +100,7 @@ export class NoteUnreadService {
     const key = String(entityKey ?? '').trim();
     if (!key || !this.global.token) return;
 
+    ++this.request;
     this.clearEntityLocally(type, key);
     this.http.post(this.global.url + 'admin/note-unread/read', {
       entityType: type,

@@ -11,6 +11,7 @@ import { isOfflinePending } from '../../offline/offline.service';
   styleUrls: ['./riepilogo-ore-clienti.component.css'],
 })
 export class RiepilogoOreClientiComponent implements OnInit {
+  readonly sharedEditor = 'riepilogo-ore-clienti';
 
   readonly realtimeResources = ["attendance","stamping","shifts"];
   refreshRealtimeData(): void | boolean | Promise<void | boolean> {

@@ -1,0 +1,10 @@
+section{padding:1.25rem;margin:1rem 0;background:var(--mv-surface,#fff);border:1px solid var(--mv-border,#ddd);border-radius:12px}
+label{margin-bottom:.8rem}
+table{width:100%}
+td,th{padding:.5rem;text-align:left}
+fieldset{min-width:0}
+input,select{max-width:100%}
+.balance-grid{display:flex;flex-wrap:wrap;gap:1rem}
+.balance-grid article{flex:1;min-width:180px;padding:1rem;background:var(--mv-surface-soft,#f5f7fa);border-radius:10px}
+.amount{font-size:1.8rem;font-weight:700}
+.table-wrap{overflow:auto}

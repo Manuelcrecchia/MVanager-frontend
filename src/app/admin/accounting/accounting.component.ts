@@ -80,6 +80,7 @@ type AccountingPageMode = 'list' | 'new' | 'detail';
   styleUrl: './accounting.component.css',
 })
 export class AccountingComponent implements OnInit, OnDestroy {
+  readonly sharedEditor = 'accounting';
 
   readonly realtimeResources = ["accounting","invoices"];
   refreshRealtimeData(): void | boolean | Promise<void | boolean> {

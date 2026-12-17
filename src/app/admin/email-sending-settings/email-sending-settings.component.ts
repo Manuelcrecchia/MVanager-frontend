@@ -7,6 +7,9 @@ type Purpose = 'quotes' | 'inspections' | 'supplierRequests' | 'invoices' | 'del
   | 'payslips' | 'customerDocuments' | 'employeeDocuments' | 'employeeContracts'
   | 'serviceOrders' | 'materialDeliveries' | 'workCompletion' | 'assetInterventions' | 'customerPortal';
 interface Sender {
+  imapHost: string;
+  imapPort: number;
+  imapSecure: boolean;
   email: string;
   username: string;
   smtpHost: string;
@@ -35,6 +38,7 @@ interface SenderSection {
   styleUrls: ['./email-sending-settings.component.css'],
 })
 export class EmailSendingSettingsComponent implements OnInit {
+  copyStatus = '';
   loading = false;
   loaded = false;
   loadError = '';
@@ -57,12 +61,19 @@ export class EmailSendingSettingsComponent implements OnInit {
 
   constructor(private http: HttpClient, private router: Router, public globalService: GlobalService) {}
 
+  readonly realtimeResources = ['settings'];
+  private readonly saved = new Map<Purpose, string>();
+  refreshRealtimeData(): boolean | void {
+    if (this.loading || this.sections.some(section => section.busy ||
+        this.saved.get(section.key) !== JSON.stringify(section.form))) return false;
+    this.load();
+  }
   ngOnInit(): void { this.load(); }
 
   back(): void { this.router.navigateByUrl('/homeAdmin'); }
 
   private emptyForm(): SenderForm {
-    return { useDefault: true, email: '', username: '', password: '', smtpHost: '', smtpPort: 587,
+    return { imapHost: '', imapPort: 993, imapSecure: true, useDefault: true, email: '', username: '', password: '', smtpHost: '', smtpPort: 587,
       smtpSecure: false, hasPassword: false, passwordNeedsReset: false };
   }
 
@@ -72,9 +83,16 @@ export class EmailSendingSettingsComponent implements OnInit {
 
   private applySender(section: SenderSection, sender: Sender | null): void {
     section.form = sender ? { ...sender, password: '', useDefault: false } : this.emptyForm();
+    this.saved.set(section.key, JSON.stringify(section.form));
   }
 
   load(): void {
+    this.http.get<{pending: number; uncertain: number; expired: number; unreadable: number}>(this.globalService.url + 'admin/settings/email-sent-copies').subscribe({
+      next: status => { this.copyStatus = status.pending || status.uncertain || status.expired || status.unreadable
+        ? `Copie in attesa: ${status.pending}. Esiti da verificare: ${status.uncertain}. Recuperi scaduti: ${status.expired}. File non leggibili: ${status.unreadable}. Contattare l’assistenza per gli esiti da verificare o scaduti; non ripetere l’invio delle email già spedite.`
+        : 'Nessuna copia in attesa di recupero.'; },
+      error: () => { this.copyStatus = 'Stato delle copie non disponibile. Riprova il caricamento.'; },
+    });
     this.loading = true;
     this.loaded = false;
     this.loadError = '';
@@ -120,11 +138,11 @@ export class EmailSendingSettingsComponent implements OnInit {
     this.http.post(this.endpoint(section) + '/test', this.payload(section)).subscribe({
       next: () => {
         section.busy = null;
-        section.message = 'Connessione SMTP riuscita. Il test non salva le modifiche.';
+        section.message = 'Connessioni SMTP e IMAP riuscite. Il test non salva le modifiche.';
       },
       error: (err) => {
         section.busy = null;
-        section.error = err?.error?.error || 'Test SMTP non riuscito';
+        section.error = err?.error?.error || 'Test SMTP o IMAP non riuscito';
       },
     });
   }
@@ -134,7 +152,7 @@ export class EmailSendingSettingsComponent implements OnInit {
   }
 
   private payload(section: SenderSection): object {
-    const { useDefault, email, username, password, smtpHost, smtpPort, smtpSecure } = section.form;
-    return { useDefault, email, username, password, smtpHost, smtpPort, smtpSecure };
+    const { useDefault, email, username, password, smtpHost, smtpPort, smtpSecure, imapHost, imapPort, imapSecure } = section.form;
+    return { useDefault, email, username, password, smtpHost, smtpPort, smtpSecure, imapHost, imapPort, imapSecure };
   }
 }

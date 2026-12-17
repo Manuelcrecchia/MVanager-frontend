@@ -397,7 +397,7 @@ export class GlobalService {
   notifyDeadlineSummaryChanged(): void {
     this.deadlineSummaryChanged$.next();
   }
-  version = '8.1.8';
+  version = '8.1.10';
   private tenantConfig: TenantBackendConfig | null = null;
   private tenantConfigPromise: Promise<TenantBackendConfig | null> | null =
     null;
@@ -583,6 +583,10 @@ export class GlobalService {
 
   get permissions(): string[] {
     return this.authService.permissions || [];
+  }
+
+  get sessionChanges() {
+    return this.authService.sessionChanges;
   }
 
   get consultationOnly(): boolean {

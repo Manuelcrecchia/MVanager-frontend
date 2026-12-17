@@ -1,9 +1,9 @@
 :host { display: block; color: var(--mv-text); }
 .portal { display: flex; flex-direction: column; }
 .portal-content { display: flex; align-items: flex-start; justify-content: center; padding-inline: 20px; }
-.portal-auth-card { flex: 0 0 auto; margin-block: auto; }
+.portal-auth-card { flex: 0 1 auto; min-width: 0; max-width: 100%; margin-block: auto; overflow-wrap: anywhere; }
 .brand-area .subtitle { margin: 0; text-align: center; overflow-wrap: anywhere; }
-.login-card { display: grid; gap: 8px; }
+.login-card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .login-card .form-label { margin: 8px 0 0; }
 .login-card .btn-login { width: 100%; margin-top: 16px; }
 .login-card .btn-outline-secondary, .auth-logout { width: 100%; margin-top: 8px; }

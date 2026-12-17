@@ -34,6 +34,7 @@ interface QuotePhrase {
   styleUrls: ['./quote-settings.component.css'],
 })
 export class QuoteSettingsComponent implements OnInit {
+  readonly sharedEditor = 'quote-settings';
   readonly realtimeResources = ["settings"];
   refreshRealtimeData(): void { this.loadPhrases(); this.loadRooms(); }
   // Data

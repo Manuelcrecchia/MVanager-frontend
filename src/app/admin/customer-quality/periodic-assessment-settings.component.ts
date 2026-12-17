@@ -98,6 +98,7 @@ type CategoryDefaults = ScheduleDefaults & Pick<RecurringCategory, 'key' | 'labe
   `,
 })
 export class PeriodicAssessmentSettingsComponent implements OnInit {
+  readonly sharedEditor = 'assessment-settings';
   readonly intervalLimits = { days: 730, weeks: 104, months: 24, years: 10 };
   readonly sections: { kind: ScheduleKind; title: string }[] = [
     { kind: 'work_completion', title: 'Valutazioni dei clienti' },
@@ -124,11 +125,22 @@ export class PeriodicAssessmentSettingsComponent implements OnInit {
     return kind === 'quality_control' ? this.qualityCategories : this.categories;
   }
 
-  ngOnInit(): void {
+  readonly realtimeResources = ['work_completion'];
+  private saved = new WeakMap<RecurringCategory, string>();
+  refreshRealtimeData(): boolean | void {
+    if (this.loading || this.savingKey || [...this.categories, ...this.qualityCategories]
+      .some(row => this.saved.get(row) !== JSON.stringify(row))) return false;
+    this.loadDefaults();
+  }
+  ngOnInit(): void { this.loadDefaults(); }
+
+  private loadDefaults(): void {
+    this.loading = true;
     this.http.get<{ categories: CategoryDefaults[]; qualityCategories?: CategoryDefaults[] }>(this.api).subscribe({
       next: ({ categories, qualityCategories }) => {
         this.categories = categories.map(category => this.editableCategory(category));
         this.qualityCategories = (qualityCategories || []).map(category => this.editableCategory(category));
+        for (const row of [...this.categories, ...this.qualityCategories]) this.saved.set(row, JSON.stringify(row));
         this.loading = false;
       },
       error: (error) => {
@@ -182,6 +194,7 @@ export class PeriodicAssessmentSettingsComponent implements OnInit {
         category.fixedDay = updated.fixedDay ?? 1;
         if (internal) category.enabled = updated.enabled === true;
         category.configured = true;
+        this.saved.set(category, JSON.stringify(category));
         this.savingKey = '';
         const section = internal ? 'controlli qualità interni' : 'valutazioni dei clienti';
         this.message = `Programmazione salvata per «${category.label}» · ${section}.`;

@@ -289,6 +289,8 @@ export class QuotesHomeComponent implements OnDestroy {
         const update: any = change.metadata || {};
         this.loadQuotes(true);
 
+        // In the desktop shell HomeAdmin already displays the acceptance notice.
+        if (this.router.url?.startsWith('/homeAdmin/')) return;
         const numeroPreventivo = update?.numeroPreventivo || '';
         if (update?.kind === 'accepted') {
           alert(`Preventivo ${numeroPreventivo} accettato dal cliente`);

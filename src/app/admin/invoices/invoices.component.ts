@@ -390,6 +390,8 @@ type InvoiceListGroup = { key: string; label: string; items: Invoice[] };
   styleUrl: './invoices.component.css',
 })
 export class InvoicesComponent implements OnInit, OnDestroy {
+  readonly sharedEditor = 'invoices';
+  activeSettingsEditor?: 'serviceItem' | 'paymentTerm';
 
   readonly realtimeResources = ["invoices","accounting"];
   refreshRealtimeData(): void | boolean | Promise<void | boolean> {
@@ -1323,15 +1325,29 @@ export class InvoicesComponent implements OnInit, OnDestroy {
     });
   }
 
+  private supplierRequest = 0;
   loadSuppliers(): void {
+    const request = ++this.supplierRequest;
+    const target = this.activeView === 'suppliers' && this.pageMode === 'detail'
+      ? Number(this.route.snapshot.queryParamMap.get('entityId')) : 0;
+    const restore = target && target !== this.selectedSupplier.id;
+    if (restore) this.selectedSupplier = this.emptySupplier();
     const params = new URLSearchParams();
-    if (this.supplierSearch.trim()) params.set('search', this.supplierSearch.trim());
+    if (!target && this.supplierSearch.trim()) params.set('search', this.supplierSearch.trim());
     const suffix = params.toString() ? `?${params.toString()}` : '';
     this.http.get<Supplier[]>(this.global.url + 'invoices/suppliers/getAll' + suffix).subscribe({
       next: (res) => {
+        if (request !== this.supplierRequest || this.destroyed) return;
         this.suppliers = res || [];
+        if (restore && this.pageMode === 'detail' && this.activeView === 'suppliers' && !this.selectedSupplier.id) {
+          const supplier = this.suppliers.find(row => row.id === target);
+          if (supplier) this.selectedSupplier = { ...this.emptySupplier(), ...supplier };
+          else this.error = 'Fornitore non trovato.';
+        }
       },
       error: () => {
+        if (request !== this.supplierRequest || this.destroyed) return;
+        if (restore) this.error = 'Impossibile aprire il fornitore.';
         this.suppliers = [];
       },
     });
@@ -2551,6 +2567,7 @@ export class InvoicesComponent implements OnInit, OnDestroy {
   }
 
   saveSupplier(): void {
+    if (this.pageMode === 'detail' && !this.selectedSupplier.id) return;
     if (!this.canStartMutation()) return;
     if (!this.canManage) return;
     if (!this.selectedSupplier.name?.trim()) {
@@ -2612,6 +2629,7 @@ export class InvoicesComponent implements OnInit, OnDestroy {
   }
 
   editPaymentTerm(term: InvoicePaymentTerm): void {
+    this.activeSettingsEditor = 'paymentTerm';
     this.selectedPaymentTerm = { ...this.emptyPaymentTerm(), ...term };
   }
 
@@ -2716,6 +2734,7 @@ export class InvoicesComponent implements OnInit, OnDestroy {
   }
 
   editServiceItem(item: InvoiceServiceItem): void {
+    this.activeSettingsEditor = 'serviceItem';
     this.selectedServiceItem = { ...this.emptyServiceItem(), ...item };
   }
 

@@ -1046,7 +1046,7 @@
         <p class="empty" *ngIf="suppliers.length === 0">Nessun fornitore trovato</p>
       </div>
 
-      <form class="supplier-editor" *ngIf="pageMode !== 'list'" (ngSubmit)="saveSupplier()">
+      <form class="supplier-editor" *ngIf="pageMode === 'new' || (pageMode === 'detail' && selectedSupplier.id)" (ngSubmit)="saveSupplier()">
         <div class="form-grid compact">
           <label>
             Nome
@@ -1185,7 +1185,7 @@
             <small>{{ term.isDefault ? 'Default' : '' }} {{ term.endOfMonth ? 'Fine mese' : '' }}</small>
           </button>
         </div>
-        <form class="settings-form" (ngSubmit)="savePaymentTerm()">
+        <form class="settings-form" (focusin)="activeSettingsEditor = 'paymentTerm'" (ngSubmit)="savePaymentTerm()">
           <div class="form-grid compact">
             <label>
               Codice
@@ -1301,7 +1301,7 @@
             <small>{{ service.description }}</small>
           </button>
         </div>
-        <form class="settings-form" (ngSubmit)="saveServiceItem()">
+        <form class="settings-form" (focusin)="activeSettingsEditor = 'serviceItem'" (ngSubmit)="saveServiceItem()">
           <div class="form-grid compact">
             <label>
               Codice

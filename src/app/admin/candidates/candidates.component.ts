@@ -143,6 +143,7 @@ const CORE_ROLE_MAP: Record<string, keyof CandidateForm> = {
   styleUrls: ['./candidates.component.css'],
 })
 export class CandidatesComponent implements OnInit {
+  readonly sharedEditor = 'candidates';
 
   readonly realtimeResources = ["candidates"];
   refreshRealtimeData(): void | boolean | Promise<void | boolean> {

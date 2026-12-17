@@ -1386,7 +1386,7 @@
     </div>
 
     <div class="product-settings-grid">
-      <form class="product-form settings-card product-editor-card" (ngSubmit)="saveProduct()">
+      <form class="product-form settings-card product-editor-card" (focusin)="activeProductEditor = 'product'" (ngSubmit)="saveProduct()">
         <div class="card-head">
           <div>
             <span class="section-kicker">Anagrafica</span>
@@ -1515,7 +1515,7 @@
           <i class="fas fa-chevron-down"></i>
         </summary>
 
-        <form class="category-form" (ngSubmit)="saveCategory()">
+        <form class="category-form" (focusin)="activeProductEditor = 'category'" (ngSubmit)="saveCategory()">
           <div class="category-error" *ngIf="categoryError">
             {{ categoryError }}
           </div>

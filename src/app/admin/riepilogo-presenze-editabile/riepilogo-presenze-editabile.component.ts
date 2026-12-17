@@ -12,6 +12,7 @@ import { isOfflinePending } from '../../offline/offline.service';
   styleUrls: ['./riepilogo-presenze-editabile.component.css'],
 })
 export class RiepilogoPresenzeEditabileComponent implements OnInit {
+  readonly sharedEditor = 'riepilogo-presenze-editabile';
 
   readonly realtimeResources = ["attendance","stamping","shifts","leave_requests"];
   refreshRealtimeData(): void | boolean | Promise<void | boolean> {

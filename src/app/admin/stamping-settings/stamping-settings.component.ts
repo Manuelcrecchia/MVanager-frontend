@@ -8,6 +8,7 @@ interface CustomerTagRow { id: string; number: string; tagCode: string; name: st
 interface WarehouseStampingLocation { tagId: string; locationId: string; label: string; latitude?: number | null; longitude?: number | null; locationPolicy?: string; }
 @Component({ selector: 'app-stamping-settings', templateUrl: './stamping-settings.component.html', styleUrls: ['./stamping-settings.component.css'], standalone: false })
 export class StampingSettingsComponent implements OnInit, OnDestroy {
+  readonly sharedEditor = 'stamping-settings';
   stampingConfig: any = {};
   stampingSettingsForm: { locationRequired: boolean; locationRadiusMeters: number; standaloneTags: StandaloneTag[]; warehouseLocations: WarehouseStampingLocation[]; customerTagPolicies: Array<{ tagId: string; locationPolicy: string }>; allowCustomerTagFallback: boolean; compareWithShifts: boolean; splitWarehouseStampings: boolean } = { locationRequired: true, locationRadiusMeters: 500, warehouseLocations: [], standaloneTags: [], customerTagPolicies: [], allowCustomerTagFallback: false, compareWithShifts: true, splitWarehouseStampings: false };
   customers: CustomerTagRow[] = []; customerTotal = 0; customerOffset = 0; readonly customerLimit = 50;
@@ -21,7 +22,7 @@ export class StampingSettingsComponent implements OnInit, OnDestroy {
     if (!this.showsCustomers() || !this.canViewCustomers()) return;
     this.customerLoad?.unsubscribe(); this.customerOffset = offset; this.customersLoading = true; this.customerError = '';
     this.customerLoad = this.http.get<{customers: CustomerTagRow[];total:number}>(this.global.url + 'admin/settings/stamping/customers', { params: { q: this.customerSearch, offset, limit: this.customerLimit } }).subscribe({
-      next: result => { this.customers = result.customers; this.customerTotal = result.total; this.customersLoading = false; },
+      next: result => { this.customers = result.customers; this.policies = new Map(this.customers.map(row => [row.id, row.locationPolicy])); this.customerTotal = result.total; this.customersLoading = false; },
       error: error => { this.customersLoading = false; this.customerError = error?.error?.error || 'Impossibile caricare i clienti. Riprova.'; },
     });
   }
@@ -30,7 +31,7 @@ export class StampingSettingsComponent implements OnInit, OnDestroy {
     if (row.saving || this.destroyed) return;
     row.saving = true; row.message = ''; row.error = '';
     this.subscriptions.add(this.http.post<any>(this.global.url + 'admin/settings/stamping/customers/' + encodeURIComponent(row.id), { locationPolicy: row.locationPolicy }).subscribe({
-      next: result => { row.saving = false; row.locationPolicy = result.locationPolicy; row.message = 'Salvato'; },
+      next: result => { row.saving = false; row.locationPolicy = result.locationPolicy; this.policies.set(row.id, row.locationPolicy); row.message = 'Salvato'; },
       error: error => { row.saving = false; row.error = error?.error?.error || 'Regola non salvata. Riprova.'; },
     }));
   }
@@ -40,12 +41,24 @@ export class StampingSettingsComponent implements OnInit, OnDestroy {
   discardNewTag(index: number): void { if (!this.stampingSettingsForm.standaloneTags[index].locationId) this.stampingSettingsForm.standaloneTags.splice(index, 1); }
   loading = true; settingsSaving = false; settingsMessage = ''; settingsError = '';
   constructor(private http: HttpClient, private router: Router, public global: GlobalService) {}
+  readonly realtimeResources = ['settings', 'customers'];
+  private savedForm = '';
+  private policies = new Map<string, string>();
+  refreshRealtimeData(resources?: ReadonlySet<string>): boolean | void {
+    if (this.loading || this.settingsSaving || this.customersLoading ||
+        this.customers.some(row => row.saving || this.policies.get(row.id) !== row.locationPolicy)) return false;
+    if (resources?.size === 1 && resources.has('customers')) this.loadCustomers(this.customerOffset);
+    else {
+      if (this.savedForm !== JSON.stringify(this.stampingSettingsForm)) return false;
+      this.load();
+    }
+  }
   ngOnInit(): void { this.load(); }
   load(): void {
     if (this.settingsSaving) return;
     this.loading = true; this.settingsError = '';
     this.http.get<any>(this.global.url + 'admin/settings/stamping').subscribe({
-      next: config => { this.applyStampingConfig(config); this.loading = false; this.loadCustomers(); },
+      next: config => { this.applyStampingConfig(config); this.loading = false; this.loadCustomers(this.customerOffset); },
       error: err => { this.settingsError = err?.error?.error || 'Impossibile caricare le impostazioni. Riprova.'; this.loading = false; },
     });
   }
@@ -185,6 +198,7 @@ export class StampingSettingsComponent implements OnInit, OnDestroy {
       compareWithShifts: this.stampingConfig?.compareWithShifts !== false,
       splitWarehouseStampings: this.stampingConfig?.splitWarehouseStampings === true,
     };
+    this.savedForm = JSON.stringify(this.stampingSettingsForm);
   }
 
   private hasDuplicate(values: string[]): boolean {

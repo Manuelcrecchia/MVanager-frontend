@@ -29,8 +29,17 @@ export class BadgeSettingsComponent implements OnInit {
   priorities: BadgePreferences['priorities'] = {};
   loading = true; saving = false; error = ''; success = false;
   constructor(public badges: BadgePriorityService, private router: Router) {}
+  readonly realtimeResources = ['badge_preferences'];
+  private saved = '';
+  async refreshRealtimeData(): Promise<boolean | void> {
+    if (this.loading || this.saving || JSON.stringify(this.priorities) !== this.saved) return false;
+    await this.badges.refresh();
+    if (this.saving || JSON.stringify(this.priorities) !== this.saved) return false;
+    this.priorities = this.badges.snapshot();
+    this.saved = JSON.stringify(this.priorities);
+  }
   async ngOnInit(): Promise<void> {
-    try { this.badges.start(); await this.badges.refresh(); this.priorities = this.badges.snapshot(); }
+    try { this.badges.start(); await this.badges.refresh(); this.priorities = this.badges.snapshot(); this.saved = JSON.stringify(this.priorities); }
     catch (error: any) { this.error = error?.error?.error || 'Impossibile caricare le preferenze. Riapri la pagina per riprovare.'; }
     finally { this.loading = false; }
   }
@@ -38,7 +47,7 @@ export class BadgeSettingsComponent implements OnInit {
   reset(): void { for (const category of this.badges.categories) this.priorities[category.key] = 'high'; this.success = false; }
   async save(): Promise<void> {
     this.saving = true; this.error = ''; this.success = false;
-    try { await this.badges.save(this.priorities); this.success = true; }
+    try { await this.badges.save(this.priorities); this.saved = JSON.stringify(this.priorities); this.success = true; }
     catch (error: any) { this.error = error?.error?.error || 'Impossibile salvare le preferenze. Riprova.'; }
     finally { this.saving = false; }
   }

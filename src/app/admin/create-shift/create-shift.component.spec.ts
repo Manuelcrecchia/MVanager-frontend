@@ -59,7 +59,6 @@ describe('CreateShiftComponent', async () => {
         getRecordValueByRole: () => null,
       } as any,
       {} as any,
-      {} as any,
       { confirm: jasmine.createSpy('confirm').and.resolveTo(true) } as any,
       { retireShiftAutosaves: () => Promise.resolve(), loadShiftIdentities: () => Promise.resolve({}), operations: new BehaviorSubject([]), acknowledge: jasmine.createSpy('acknowledge').and.resolveTo() } as any,
     );

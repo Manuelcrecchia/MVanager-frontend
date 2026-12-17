@@ -36,6 +36,13 @@ export class NotificationSettingsComponent implements OnInit {
     private popup: PopupServiceService,
   ) {}
 
+  readonly realtimeResources = ['notification_preferences'];
+  private dirty = false;
+  refreshRealtimeData(): boolean | void {
+    if (!this.global.forMobile) return;
+    if (this.loading || this.saving || this.dirty) return false;
+    this.loadPreferences();
+  }
   ngOnInit(): void {
     if (!this.global.forMobile) {
       this.router.navigateByUrl('/homeAdmin');
@@ -78,6 +85,7 @@ export class NotificationSettingsComponent implements OnInit {
   }
 
   toggleCategory(key: string): void {
+    this.dirty = true;
     if (this.enabledCategories.has(key)) {
       this.enabledCategories.delete(key);
       return;
@@ -98,6 +106,7 @@ export class NotificationSettingsComponent implements OnInit {
       .subscribe({
         next: (res) => {
           this.enabledCategories = new Set(res?.enabledCategories || []);
+          this.dirty = false;
           this.saving = false;
         },
         error: (err) => {

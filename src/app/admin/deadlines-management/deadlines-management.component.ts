@@ -177,6 +177,7 @@ interface AssetInterventionCorrectionItem {
   styleUrls: ['./deadlines-management.component.css'],
 })
 export class DeadlinesManagementComponent implements OnInit {
+  readonly sharedEditor = 'deadlines-management';
 
   readonly realtimeResources = ["deadlines","customer_asset_interventions","customers","employees","vehicles","equipment"];
   refreshRealtimeData(): void | boolean | Promise<void | boolean> {
@@ -2610,6 +2611,10 @@ export class DeadlinesManagementComponent implements OnInit {
 
   clearSearch(): void {
     this.searchText = '';
+  }
+
+  trackFolder(_index: number, group: DeadlineFolderGroup): string {
+    return group.folder;
   }
 
   getFolderGroups(group: DeadlineGroup | null): DeadlineFolderGroup[] {

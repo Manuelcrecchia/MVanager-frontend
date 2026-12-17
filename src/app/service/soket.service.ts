@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import { io, Socket } from 'socket.io-client';
-import { BehaviorSubject, Observable } from 'rxjs';
+import { BehaviorSubject, Observable, Subject } from 'rxjs';
 import { filter } from 'rxjs/operators';
 import { GlobalService } from './global.service';
 import { TenantService } from './tenant.service';
@@ -30,173 +30,128 @@ export interface RealtimeConnectionState {
 })
 export class SocketService {
   private socket: Socket | null = null;
-  private socketKey = '';
-  private hasConnectedForCurrentSession = false;
-  private readonly connectionStateSubject = new BehaviorSubject<RealtimeConnectionState>({
-    connected: false,
-    reconnected: false,
-    recovered: false,
-    reason: 'not_started',
-    changedAt: new Date().toISOString(),
+  private key = '';
+  private readonly drafts = new Subject<{session: string; changes?: DraftChange[]; reason?: string}>();
+  readonly draftEvents = this.drafts.asObservable();
+
+  draftRequest(event: 'draft:join' | 'draft:patch', body: object, reply: (result: DraftReply) => void): void {
+    const socket = this.socket;
+    if (!socket?.connected || this.key !== this.sessionKey()) return reply({error:'offline'});
+    socket.timeout(6000).emit(event, body, (error: unknown, result: DraftReply) => {
+      if (this.socket === socket) reply(error ? {error:'timeout'} : result);
+    });
+  }
+
+  leaveDraft(): void {
+    if (this.socket?.connected) this.socket.emit('draft:leave');
+  }
+
+  private readonly changes = new Subject<ResourceChange>();
+  private retry?: ReturnType<typeof setTimeout>;
+  private fallback?: ReturnType<typeof setInterval>;
+  private readonly state = new BehaviorSubject<RealtimeConnectionState>({
+    connected: false, reconnected: false, recovered: false,
+    reason: 'not_started', changedAt: new Date().toISOString(),
   });
 
-  constructor(
-    private global: GlobalService,
-    private tenantService: TenantService,
-  ) {}
+  constructor(private global: GlobalService, private tenantService: TenantService) {}
 
-  private getConnectionKey(): string {
-    return [
-      this.global.url,
-      this.tenantService.tenant,
-      this.global.token,
-    ].join('|');
+  private credentials() {
+    return { url: this.global.url, tenantId: this.tenantService.tenant,
+      token: this.global.consultationOnly ? '' : this.global.token };
   }
 
-  private canConnect(): boolean {
-    return !!this.global.token && !!this.tenantService.tenant;
-  }
-
-  private getSocket(): Socket {
-    const connectionKey = this.getConnectionKey();
-
-    if (this.socket && this.socketKey === connectionKey) {
-      return this.socket;
-    }
-
-    if (this.socket) {
-      this.socket.disconnect();
-    }
-
-    this.socketKey = connectionKey;
-    this.hasConnectedForCurrentSession = false;
-    this.connectionStateSubject.next({
-      connected: false,
-      reconnected: false,
-      recovered: false,
-      reason: 'session_changed',
-      changedAt: new Date().toISOString(),
-    });
-    this.socket = io(this.global.url, {
-      autoConnect: false,
-      auth: {
-        tenantId: this.tenantService.tenant,
-        token: this.global.token,
-        clientId: getRealtimeClientId(),
-      },
-      query: { tenantId: this.tenantService.tenant },
-    });
-
-    const activeSocket = this.socket;
-    activeSocket.on('connect', () => {
-      if (this.socket !== activeSocket) return;
-      const reconnected = this.hasConnectedForCurrentSession;
-      this.hasConnectedForCurrentSession = true;
-      this.connectionStateSubject.next({
-        connected: true,
-        reconnected,
-        recovered: activeSocket.recovered === true,
-        changedAt: new Date().toISOString(),
-      });
-    });
-
-    activeSocket.on('disconnect', (reason) => {
-      if (this.socket !== activeSocket) return;
-      this.connectionStateSubject.next({
-        connected: false,
-        reconnected: this.hasConnectedForCurrentSession,
-        recovered: false,
-        reason,
-        changedAt: new Date().toISOString(),
-      });
-    });
-
-    activeSocket.on('connect_error', (error) => {
-      if (this.socket !== activeSocket) return;
-      console.warn('[Socket] Connessione non riuscita:', error.message);
-      this.connectionStateSubject.next({
-        connected: false,
-        reconnected: this.hasConnectedForCurrentSession,
-        recovered: false,
-        reason: error.message || 'connect_error',
-        changedAt: new Date().toISOString(),
-      });
-    });
-
-    activeSocket.on('featureUnavailable', (data) => {
-      console.warn('[Socket] Funzione non disponibile:', data);
-    });
-
-    // Registrare il listener fa avanzare il cursore Socket.IO usato per
-    // recuperare i pacchetti emessi durante una breve disconnessione.
-    activeSocket.on('realtimeReady', () => undefined);
-
-    this.connectIfReady(this.socket);
-
-    return this.socket;
-  }
-
-  private connectIfReady(socket: Socket): void {
-    if (!this.canConnect()) {
-      return;
-    }
-
-    if (!socket.connected) {
-      socket.connect();
-    }
-  }
-
-  ensureConnected(): void {
-    if (!this.canConnect()) return;
-    this.connectIfReady(this.getSocket());
-  }
-
-  isConnected(): boolean {
-    return this.socket?.connected === true;
-  }
+  isConnected(): boolean { return this.socket?.connected === true; }
 
   onConnectionState(): Observable<RealtimeConnectionState> {
-    if (this.canConnect()) this.ensureConnected();
-    return this.connectionStateSubject.asObservable();
+    this.ensureConnected();
+    return this.state.asObservable();
   }
 
-  // invia aggiornamenti al server
-  emitUpdate(shift: any) {
-    const socket = this.getSocket();
-    this.connectIfReady(socket);
-
-    if (!socket.connected && !this.canConnect()) {
-      console.warn('[Socket] Aggiornamento turni non inviato: token o tenant mancanti');
-      return;
-    }
-
-    socket.emit('updateShift', {
-      ...(shift || {}),
-      tenantId: this.tenantService.tenant,
-    });
+  sessionKey(): string {
+    const { url, tenantId, token } = this.credentials();
+    return url && tenantId && token ? `${url}|${tenantId}|${token}` : '';
   }
 
   onResourceChanged(): Observable<ResourceChange> {
-    return new Observable((subscriber) => {
-      const socket = this.getSocket();
-      const listener = (data: ResourceChange) => {
-        if (data?.tenantId && data.tenantId !== this.tenantService.tenant) return;
-        subscriber.next(data);
-      };
-      const readyListener = () => subscriber.next({
-        tenantId: this.tenantService.tenant,
-        resource: 'service_announcements',
-        action: 'socket_ready',
-        occurredAt: new Date().toISOString(),
-      });
-      socket.on('resourceChanged', listener);
-      socket.on('realtimeReady', readyListener);
-      this.connectIfReady(socket);
-      return () => {
-        socket.off('resourceChanged', listener);
-        socket.off('realtimeReady', readyListener);
-      };
+    this.ensureConnected();
+    return this.changes.asObservable();
+  }
+
+  disconnect(): void {
+    clearTimeout(this.retry);
+    clearInterval(this.fallback);
+    this.fallback = undefined;
+    this.socket?.removeAllListeners();
+    this.socket?.disconnect();
+    this.socket = null;
+    this.key = '';
+    this.state.next({ connected: false, reconnected: false, recovered: false,
+      reason: 'session_changed', changedAt: new Date().toISOString() });
+  }
+
+  ensureConnected(): void {
+    const key = this.sessionKey();
+    if (!key) { if (this.socket) this.disconnect(); return; }
+    if (this.socket && this.key === key) {
+      if (!this.socket.active) this.socket.connect();
+      return;
+    }
+    this.disconnect();
+    const { url, tenantId, token } = this.credentials();
+    this.key = key;
+    // A REST prefix such as /api is not a Socket.IO namespace.
+    const socket = this.socket = io(new URL(url!, location.href).origin, {
+      autoConnect: false, forceNew: true,
+      auth: { tenantId, token, clientId: getRealtimeClientId() }, query: { tenantId },
     });
+    let interrupted = false;
+    const started = Date.now();
+    const current = () => this.socket === socket && key === this.sessionKey();
+    const signal = (resource: string, action: string) => {
+      if (current()) this.changes.next({ tenantId, resource, action, occurredAt: new Date().toISOString() });
+    };
+    const unavailable = (reason: string, transient: boolean) => {
+      if (!current()) return;
+      interrupted = true;
+      this.state.next({ connected: false, reconnected: false, recovered: false, reason, changedAt: new Date().toISOString() });
+      if (!transient) {
+        clearInterval(this.fallback);
+        this.fallback = undefined;
+        return;
+      }
+      // Socket.IO retries transport errors. Keep visible data usable when a
+      // proxy allows HTTP but cannot establish the realtime connection.
+      if (!this.fallback) this.fallback = setInterval(() => {
+        if (!document.hidden && navigator.onLine !== false) signal('application', 'transport_unavailable');
+      }, 45000);
+    };
+    socket.on('disconnect', reason => unavailable(reason, socket.active));
+    socket.on('connect_error', error => {
+      const retryable = (error as Error & { data?: { retryable?: boolean } }).data?.retryable === true;
+      unavailable(error.message, socket.active || retryable);
+      if (retryable && !socket.active) {
+        clearTimeout(this.retry);
+        this.retry = setTimeout(() => { if (current()) socket.connect(); }, 5000);
+      }
+    });
+    socket.on('connect', () => {
+      if (!current()) return;
+      clearTimeout(this.retry);
+      clearInterval(this.fallback);
+      this.fallback = undefined;
+      const reconnected = interrupted || Date.now() - started > 1500;
+      interrupted = true;
+      this.state.next({ connected: true, reconnected, recovered: socket.recovered === true, changedAt: new Date().toISOString() });
+    });
+    for (const event of ['draft:state', 'draft:closed']) {
+      socket.on(event, data => { if (current() && data?.session) this.drafts.next(data); });
+    }
+    socket.on('resourceChanged', (data: ResourceChange) => {
+      if (current() && data?.tenantId === tenantId && data.resource) this.changes.next(data);
+    });
+    socket.on('realtimeReady', () => signal('service_announcements', 'socket_ready'));
+    socket.connect();
   }
 
   onResourceChanges(resources: string | string[]): Observable<ResourceChange> {
@@ -206,3 +161,6 @@ export class SocketService {
     );
   }
 }
+
+export interface DraftChange { field: string; value: unknown; sequence: number; operator: string; }
+export interface DraftReply { session?: string; changes?: DraftChange[]; sequence?: number; error?: string; }

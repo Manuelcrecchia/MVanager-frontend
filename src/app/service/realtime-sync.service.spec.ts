@@ -16,6 +16,14 @@ describe('RealtimeSyncService in-place updates', () => {
     router = { navigateByUrl: jasmine.createSpy('navigate'), navigate: jasmine.createSpy('navigate') };
     service = new RealtimeSyncService(router, {} as any, { token: 'token' } as any, {} as any, {} as any, context(shell, context(child)), { refresh: () => Promise.resolve() } as any);
   });
+  it('updates own counters only on opt-in and batches the matching resources per view', fakeAsync(() => {
+    shell.realtimeIncludeOwnChanges = true;
+    service.handleChange({ resource: 'quotes', originClientId: getRealtimeClientId() });
+    service.handleChange({ resource: 'customers' });
+    tick(120);
+    expect([...shell.refreshRealtimeData.calls.first().args[0]]).toEqual(['quotes']);
+    expect([...child.refreshRealtimeData.calls.first().args[0]]).toEqual(['customers']);
+  }));
   it('coalesces different resources without losing a refresh or navigating', fakeAsync(() => {
     service.handleChange({ resource: 'quotes' });
     service.handleChange({ resource: 'customers' });

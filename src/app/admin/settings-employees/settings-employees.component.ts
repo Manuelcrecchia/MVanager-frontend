@@ -68,6 +68,7 @@ interface EmployeeCategory {
   styleUrls: ['./settings-employees.component.css'],
 })
 export class SettingsEmployeesComponent implements OnInit, OnChanges {
+  readonly sharedEditor = 'settings-employees';
   @Input() embedded = false;
   @Input() focusAction: 'new' | 'edit' | 'categories' = 'new';
   @Input() focusEmployeeId: number | null = null;
@@ -115,6 +116,15 @@ export class SettingsEmployeesComponent implements OnInit, OnChanges {
     private router: Router,
     private appDialog: PopupServiceService,
   ) {}
+
+  readonly realtimeResources = ['employees'];
+  refreshRealtimeData(): boolean | void {
+    if (this.embedded) return;
+    if (this.isLoading || this.editingIndex !== null || this.editingCategoryId !== null ||
+        this.selectedEmployeeForCategories || this.savingEmployeeEdit) return false;
+    this.fetchEmployees();
+    this.fetchCategories();
+  }
 
   ngOnInit() {
     if (this.embedded && this.focusEmployeeId) this.showArchived = true;

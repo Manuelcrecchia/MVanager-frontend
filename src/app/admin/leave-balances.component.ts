@@ -21,8 +21,22 @@ export class LeaveRuleEditorComponent {
  categories(key:string,value:string){this.config[key].categories=value.split(',').map(s=>s.trim()).filter(Boolean);}
 }
 const defaults=()=>({vacation:{rate:0,unit:'hours',cadence:'monthly',partial:'proportional',hoursPerDay:8,categories:['Ferie']},permits:{rate:0,unit:'hours',cadence:'monthly',partial:'proportional',hoursPerDay:8,categories:['Permessi']},endOn:null});
-@Component({selector:'app-leave-balances',standalone:true,imports:[CommonModule,FormsModule,LeaveRuleEditorComponent],templateUrl:'./leave-balances.component.html',styles:[`section{padding:1.25rem;margin:1rem 0;background:var(--mv-surface,#fff);border:1px solid var(--mv-border,#ddd);border-radius:12px}label{margin-bottom:.8rem}table{width:100%}td,th{padding:.5rem;text-align:left}fieldset{min-width:0}input,select{max-width:100%}.balance-grid{display:flex;flex-wrap:wrap;gap:1rem}.balance-grid article{flex:1;min-width:180px;padding:1rem;background:var(--mv-surface-soft,#f5f7fa);border-radius:10px}.amount{font-size:1.8rem;font-weight:700}.table-wrap{overflow:auto}`]})
+@Component({selector:'app-leave-balances',standalone:true,imports:[CommonModule,FormsModule,LeaveRuleEditorComponent],templateUrl:'./leave-balances.component.html',styleUrls:['./leave-balances.component.css']})
 export class LeaveBalancesComponent {
+ readonly realtimeResources = ['leave_balances', 'attendance', 'employees', 'leave_requests'];
+ refreshRealtimeData(resources?: ReadonlySet<string>): boolean | void {
+   if (this.busy) return false;
+   if (!resources || resources.has('employees') || resources.has('application')) this.loadEmployees();
+   // Update history and computed figures, never replace editable policy fields.
+   if (!resources || resources.has('leave_balances') || resources.has('application')) {
+     this.http.get<any[]>(this.url('policies')).subscribe(rows => this.globalHistory = rows);
+     const id = this.employeeId;
+     if (id) this.http.get<any[]>(this.url('policies?employeeId=' + id)).subscribe(rows => {
+       if (id === this.employeeId) this.policies = rows;
+     });
+   }
+   this.refresh(true);
+ }
  globalLoaded=false;personalLoaded=false;
  employees:any[]=[];employeeId:any='';data:any;message='';error='';busy=false;policies:any[]=[];globalHistory:any[]=[];
  globalConfig:any=defaults();personalConfig:any=defaults();useGlobal=true;
@@ -34,13 +48,14 @@ export class LeaveBalancesComponent {
  constructor(private http:HttpClient,public global:GlobalService){}
  day(){return new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Rome'}).format(new Date());}
  key(){return 'balance_'+Date.now()+'_'+Math.random().toString(36).slice(2);}
- ngOnInit(){this.http.get<any[]>(this.url('employees')).subscribe({next:r=>this.employees=r,error:e=>this.failed(e)});this.loadGlobal();}
+ ngOnInit(){this.loadEmployees();this.loadGlobal();}
+ loadEmployees(){this.http.get<any[]>(this.url('employees')).subscribe({next:r=>this.employees=r,error:e=>this.failed(e)});}
  url(path:string){return this.global.url+'admin/leave-balances/'+path;}
  can(permission:string){return this.global.hasPermission(permission);}
  failed(e:any){this.error=e.error?.error||'Operazione non riuscita. Riprova.';this.busy=false;}
  loadGlobal(){this.globalLoaded=false;this.http.get<any[]>(this.url('policies')).subscribe({next:r=>{this.globalLoaded=true;this.globalHistory=r;if(r.length){this.globalConfig=JSON.parse(JSON.stringify(r[0].config));this.globalDate=r[0].effectiveFrom;}},error:e=>this.failed(e)});}
  selectEmployee(){this.personalLoaded=false;this.balanceRequest++;this.data=null;this.policies=[];if(!this.employeeId)return;this.refresh();const selected=String(this.employeeId);this.http.get<any[]>(this.url('policies?employeeId='+this.employeeId)).subscribe({next:r=>{if(String(this.employeeId)!==selected)return;this.personalLoaded=true;this.policies=r;const latest=r[0];this.useGlobal=!latest||latest.config.inherit;this.personalDate=latest?.effectiveFrom||this.globalDate;this.endOn=latest?.config.endOn||'';this.personalConfig=JSON.parse(JSON.stringify(!latest||latest.config.inherit?this.globalConfig:latest.config));},error:e=>this.failed(e)});}
- refresh(){if(!this.employeeId)return;const request=++this.balanceRequest;this.data=null;this.error='';this.http.get<any>(this.url('employees/'+this.employeeId+'?asOf='+this.asOf)).subscribe({next:r=>{if(request===this.balanceRequest)this.data=r;},error:e=>{if(request===this.balanceRequest)this.failed(e);}});}
+ refresh(silent=false){if(!this.employeeId)return;const request=++this.balanceRequest;if(!silent)this.data=null;this.error='';this.http.get<any>(this.url('employees/'+this.employeeId+'?asOf='+this.asOf)).subscribe({next:r=>{if(request===this.balanceRequest)this.data=r;},error:e=>{if(request===this.balanceRequest)this.failed(e);}});}
  savePolicy(personal:boolean){if(this.busy)return;this.busy=true;this.error='';this.message='';const config=personal?(this.useGlobal?{inherit:true,endOn:this.endOn||null}:{...this.personalConfig,endOn:this.endOn||null}):this.globalConfig;this.http.post(this.url('policies'),{employeeId:personal?Number(this.employeeId):0,effectiveFrom:personal?this.personalDate:this.globalDate,config,reason:personal?this.personalReason:this.globalReason}).subscribe({next:()=>{this.busy=false;this.message='Impostazioni salvate con decorrenza e storico.';this.loadGlobal();if(personal)this.selectEmployee();else this.refresh();},error:e=>this.failed(e)});}
  adjust(){if(this.busy)return;this.busy=true;this.error='';this.message='';this.http.post(this.url('adjustments'),{employeeId:Number(this.employeeId),account:this.account,effectiveOn:this.adjustDate,amount:this.amount,unit:this.unit,mode:this.mode,reason:this.reason,requestKey:this.requestKey}).subscribe({next:()=>{this.busy=false;this.message='Movimento registrato nello storico.';this.requestKey=this.key();this.reason='';this.refresh();},error:e=>this.failed(e)});}
 }
